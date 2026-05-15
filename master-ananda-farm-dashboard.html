@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ananda Farm — Season Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f6f3ed;
+    --paper: #ffffff;
+    --ink: #1a1a1a;
+    --ink-soft: #555;
+    --ink-muted: #888;
+    --rule: #e6e0d4;
+    --accent: #2d4a2b;
+    --accent-soft: #5a7a52;
+    --green: #2d6a3f;
+    --green-soft: #d5e6d8;
+    --yellow: #c08a1f;
+    --yellow-soft: #f3e6c4;
+    --red: #a83a3a;
+    --red-soft: #f3d6d6;
+    --gold: #b08825;
+    --shadow: 0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.02);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  header {
+    background: var(--paper);
+    border-bottom: 1px solid var(--rule);
+    padding: 24px 32px 20px;
+    position: sticky; top: 0; z-index: 10;
+  }
+  .header-inner {
+    max-width: 1280px; margin: 0 auto;
+    display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px;
+  }
+  h1 {
+    margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em;
+  }
+  .subtitle {
+    color: var(--ink-soft); font-size: 13px; margin-top: 4px;
+  }
+  .status-pill {
+    display: inline-block;
+    padding: 4px 10px; font-size: 11px; font-weight: 500;
+    background: var(--yellow-soft); color: var(--yellow);
+    border-radius: 3px; letter-spacing: 0.02em; text-transform: uppercase;
+  }
+  nav {
+    max-width: 1280px; margin: 16px auto 0;
+    display: flex; gap: 2px; border-bottom: 1px solid var(--rule); padding-bottom: 0;
+  }
+  nav button {
+    background: none; border: none;
+    padding: 12px 18px;
+    font-size: 13px; font-weight: 500; color: var(--ink-soft);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: all 0.15s ease;
+    font-family: inherit;
+  }
+  nav button:hover { color: var(--ink); }
+  nav button.active {
+    color: var(--accent); border-bottom-color: var(--accent);
+  }
+  main {
+    max-width: 1280px; margin: 0 auto; padding: 28px 32px 80px;
+  }
+  .tab { display: none; }
+  .tab.active { display: block; }
+  h2 {
+    font-size: 15px; font-weight: 600; margin: 0 0 4px 0;
+    text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink);
+  }
+  h2 + .section-note {
+    font-size: 13px; color: var(--ink-soft); margin: 0 0 16px 0;
+  }
+  .section { margin-bottom: 36px; }
+  .row { display: grid; gap: 16px; }
+  .row-4 { grid-template-columns: repeat(4, 1fr); }
+  .row-3 { grid-template-columns: repeat(3, 1fr); }
+  .row-2 { grid-template-columns: repeat(2, 1fr); }
+  .row-12-2 { grid-template-columns: 2fr 1fr; }
+  @media (max-width: 900px) {
+    .row-4, .row-3, .row-2, .row-12-2 { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 18px 20px;
+    box-shadow: var(--shadow);
+  }
+  .kpi-label {
+    font-size: 11px; color: var(--ink-muted);
+    text-transform: uppercase; letter-spacing: 0.05em;
+    margin-bottom: 6px;
+  }
+  .kpi-value {
+    font-size: 26px; font-weight: 600; letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .kpi-sub {
+    font-size: 12px; color: var(--ink-soft); margin-top: 4px;
+  }
+  .kpi-value.small { font-size: 20px; }
+  table.data {
+    width: 100%; border-collapse: collapse; font-size: 13px;
+  }
+  table.data th {
+    text-align: left; font-weight: 600; color: var(--ink-soft);
+    border-bottom: 1px solid var(--rule);
+    padding: 8px 10px;
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  table.data td {
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--rule);
+  }
+  table.data tr:last-child td { border-bottom: none; }
+  table.data td.num, table.data th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.data tr.total td { font-weight: 600; background: #faf8f3; }
+  .pill {
+    display: inline-block; padding: 2px 8px; border-radius: 3px;
+    font-size: 11px; font-weight: 600;
+  }
+  .pill.green { background: var(--green-soft); color: var(--green); }
+  .pill.yellow { background: var(--yellow-soft); color: var(--yellow); }
+  .pill.red { background: var(--red-soft); color: var(--red); }
+  .pill.gray { background: #ececec; color: #555; }
+  .chart-wrap { position: relative; height: 280px; }
+  .chart-wrap.tall { height: 340px; }
+  .chart-wrap.short { height: 220px; }
+  .observation {
+    background: #faf8f3; border-left: 3px solid var(--accent);
+    padding: 12px 16px; margin-top: 12px;
+    font-size: 13px; color: var(--ink-soft); line-height: 1.55;
+  }
+  .observation strong { color: var(--ink); }
+  .footnote {
+    font-size: 11px; color: var(--ink-muted); margin-top: 8px; font-style: italic;
+  }
+  .est-flag {
+    font-size: 10px; padding: 1px 5px; background: var(--yellow-soft);
+    color: var(--yellow); border-radius: 2px; margin-left: 4px; font-weight: 600;
+  }
+  .legend {
+    display: flex; gap: 18px; font-size: 12px; color: var(--ink-soft);
+    margin-bottom: 8px; flex-wrap: wrap;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+  .toggle-group {
+    display: inline-flex; gap: 2px; background: #ececec; padding: 2px;
+    border-radius: 4px; margin-bottom: 16px;
+  }
+  .toggle-group button {
+    background: none; border: none; padding: 6px 12px; font-size: 12px;
+    font-weight: 500; color: var(--ink-soft); cursor: pointer; border-radius: 3px;
+    font-family: inherit;
+  }
+  .toggle-group button.active { background: var(--paper); color: var(--ink); box-shadow: var(--shadow); }
+  .question-card {
+    background: var(--paper); border: 1px solid var(--rule);
+    border-left: 3px solid var(--gold);
+    border-radius: 4px; padding: 16px 18px; margin-bottom: 12px;
+  }
+  .question-card h3 {
+    margin: 0 0 6px 0; font-size: 13px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.03em; color: var(--ink);
+  }
+  .question-card p { margin: 0; font-size: 13px; color: var(--ink-soft); line-height: 1.55; }
+  .footer-meta {
+    font-size: 11px; color: var(--ink-muted); margin-top: 40px;
+    border-top: 1px solid var(--rule); padding-top: 16px; line-height: 1.6;
+  }
+  .anomaly-list { max-height: 380px; overflow-y: auto; }
+  .anomaly-row {
+    display: grid; grid-template-columns: 100px 1fr auto; gap: 12px;
+    padding: 10px 0; border-bottom: 1px solid var(--rule);
+    align-items: center; font-size: 13px;
+  }
+  .anomaly-row:last-child { border-bottom: none; }
+  .anomaly-date { color: var(--ink-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .anomaly-dept { font-weight: 500; }
+  .anomaly-delta { font-variant-numeric: tabular-nums; font-size: 13px; }
+  .anomaly-delta.up { color: var(--red); }
+  .anomaly-delta.down { color: var(--yellow); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div>
+      <h1>Ananda Farm — Season Performance Dashboard</h1>
+      <div class="subtitle">September 22, 2025 to May 10, 2026 &middot; Built for ownership and Jen Dyer</div>
+    </div>
+    <div class="status-pill">Season in progress</div>
+  </div>
+  <nav>
+    <button class="tab-btn active" data-tab="overview">Overview</button>
+    <button class="tab-btn" data-tab="labor">Labor</button>
+    <button class="tab-btn" data-tab="sales">Sales &amp; Attendance</button>
+    <button class="tab-btn" data-tab="window">10am to 2pm Window</button>
+    <button class="tab-btn" data-tab="compare">Season Comparison</button>
+  </nav>
+</header>
+
+<main>
+  <!-- OVERVIEW -->
+  <div id="tab-overview" class="tab active">
+    <div class="section">
+      <div class="row row-4">
+        <div class="card">
+          <div class="kpi-label">Total Revenue</div>
+          <div class="kpi-value" id="kpi-revenue">—</div>
+          <div class="kpi-sub" id="kpi-revenue-sub">—</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Gross Wages</div>
+          <div class="kpi-value" id="kpi-gross">—</div>
+          <div class="kpi-sub">Regular + Overtime, 18 pay periods</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Burdened Labor Cost</div>
+          <div class="kpi-value" id="kpi-burdened">—</div>
+          <div class="kpi-sub" id="kpi-load">—</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Season Labor %</div>
+          <div class="kpi-value" id="kpi-labor-pct">—</div>
+          <div class="kpi-sub" id="kpi-labor-pct-sub">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="row row-4">
+        <div class="card">
+          <div class="kpi-label">Total Attendance</div>
+          <div class="kpi-value" id="kpi-attendance">—</div>
+          <div class="kpi-sub" id="kpi-attendance-sub">—</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Avg Per Cap</div>
+          <div class="kpi-value" id="kpi-percap">—</div>
+          <div class="kpi-sub">F&amp;B + Bar + Retail per guest</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Total Hours Paid</div>
+          <div class="kpi-value" id="kpi-hours">—</div>
+          <div class="kpi-sub" id="kpi-hours-sub">—</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Active Staff</div>
+          <div class="kpi-value" id="kpi-active">—</div>
+          <div class="kpi-sub" id="kpi-active-sub">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="row row-12-2">
+        <div class="card">
+          <h2>Revenue, Attendance &amp; Estimated Labor by Period</h2>
+          <p class="section-note">Bi-weekly view across the full season.</p>
+          <div class="chart-wrap tall"><canvas id="ov-chart-1"></canvas></div>
+          <p class="footnote">Labor cost shown is gross wages from Gusto, allocated to operating days by attendance share within each pay period.</p>
+        </div>
+        <div class="card">
+          <h2>Where Labor Goes</h2>
+          <p class="section-note">Department share of total gross wages.</p>
+          <div class="chart-wrap tall"><canvas id="ov-chart-2"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>What This Season Is Telling Us</h2>
+      <p class="section-note">A few things worth flagging for the next planning cycle.</p>
+      <div class="row row-2">
+        <div class="question-card">
+          <h3>The 10am hour question</h3>
+          <p>10am drives 4.1% of the 10 to 2 window&apos;s sales on ~11 transactions per day. Full staffing at 10am may not match the volume. Pre-open prep is real work, but on-the-floor service at 10am is light. Worth a staffing test in fall.</p>
+        </div>
+        <div class="question-card">
+          <h3>February as the lean baseline</h3>
+          <p>February ran 46% combined labor + COGS against revenue, with 57.4% of hourly shift time inside the 9am to 3pm window. This is a usable benchmark: if a future month exceeds 46%, ownership has a clear signal that costs drifted.</p>
+        </div>
+        <div class="question-card">
+          <h3>Friday is structurally different</h3>
+          <p>Friday averages 240 guests at $22.79 per cap, vs Sat/Sun at ~600 guests. Same staffing model is hard to justify. Different open hours or a leaner Friday schedule should be on the table.</p>
+        </div>
+        <div class="question-card">
+          <h3>OT is contained</h3>
+          <p>Overtime is only 1.4% of total hours and $22.7K of $850K gross wages. Not where the cost story is. The story is total headcount and hours scheduled, not OT creep.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LABOR -->
+  <div id="tab-labor" class="tab">
+    <div class="section">
+      <div class="row row-4">
+        <div class="card">
+          <div class="kpi-label">Gross Wages</div>
+          <div class="kpi-value" id="lab-gross">—</div>
+          <div class="kpi-sub">Regular + Overtime</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Burdened Cost</div>
+          <div class="kpi-value" id="lab-burdened">—</div>
+          <div class="kpi-sub" id="lab-load">Gross + taxes + employer contributions</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Overtime</div>
+          <div class="kpi-value" id="lab-ot">—</div>
+          <div class="kpi-sub" id="lab-ot-sub">of total hours</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Blended Hourly Rate</div>
+          <div class="kpi-value" id="lab-rate">—</div>
+          <div class="kpi-sub">Gross wages ÷ total hours</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="card">
+        <h2>Department Cost Breakdown</h2>
+        <p class="section-note">Gross wages, employer cost loading, and tips per department. Click columns to sort.</p>
+        <table class="data" id="dept-table">
+          <thead><tr>
+            <th>Department</th>
+            <th class="num">Gross Wages</th>
+            <th class="num">OT $</th>
+            <th class="num">Burdened</th>
+            <th class="num">Load</th>
+            <th class="num">Tips</th>
+            <th class="num">Hours</th>
+            <th class="num">Active Staff</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="footnote">Tips are paycheck tips only. Cash tips paid directly to staff are not in this data.</p>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="row row-12-2">
+        <div class="card">
+          <h2>Labor Cost by Pay Period &amp; Department</h2>
+          <p class="section-note">Each bar is a 14-day pay period. Stacked by department.</p>
+          <div class="chart-wrap tall"><canvas id="lab-period-chart"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>Overtime Concentration</h2>
+          <p class="section-note">Departments with measurable OT exposure.</p>
+          <div class="chart-wrap tall"><canvas id="lab-ot-chart"></canvas></div>
+          <p class="footnote">Food &amp; Beverage and Admin account for the majority of OT spend.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="card">
+        <h2>Period-Over-Period Anomalies</h2>
+        <p class="section-note">Pay periods where a department&apos;s labor cost moved more than 25% from the prior period.</p>
+        <div class="anomaly-list" id="anomaly-list"></div>
+        <p class="footnote">Down moves are likely under-scheduling or holiday-week resets. Up moves are the ones to investigate first.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- SALES & ATTENDANCE -->
+  <div id="tab-sales" class="tab">
+    <div class="section">
+      <div class="row row-4">
+        <div class="card">
+          <div class="kpi-label">Spring Revenue</div>
+          <div class="kpi-value" id="sa-spring-rev">—</div>
+          <div class="kpi-sub">Jan 9 to May 10, 2026</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Spring Attendance</div>
+          <div class="kpi-value" id="sa-spring-att">—</div>
+          <div class="kpi-sub" id="sa-spring-att-sub">guests across operating days</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Avg Per Cap</div>
+          <div class="kpi-value" id="sa-percap">—</div>
+          <div class="kpi-sub">Excludes admission</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Highest Day</div>
+          <div class="kpi-value small" id="sa-best-day">—</div>
+          <div class="kpi-sub" id="sa-best-day-sub">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="row row-2">
+        <div class="card">
+          <h2>Daily Revenue &amp; Attendance</h2>
+          <p class="section-note">Operating days only. Bar = revenue. Line = attendance.</p>
+          <div class="chart-wrap tall"><canvas id="sa-daily-chart"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>Estimated Labor % by Day</h2>
+          <p class="section-note">Daily labor cost as % of revenue. Target zones below.</p>
+          <div class="legend">
+            <span class="legend-item"><span class="legend-dot" style="background:var(--green)"></span>Under 25% (green)</span>
+            <span class="legend-item"><span class="legend-dot" style="background:var(--yellow)"></span>25 to 30% (yellow)</span>
+            <span class="legend-item"><span class="legend-dot" style="background:var(--red)"></span>30%+ (red)</span>
+          </div>
+          <div class="chart-wrap tall"><canvas id="sa-labor-pct-chart"></canvas></div>
+          <p class="footnote">Labor allocated from bi-weekly Gusto totals by daily attendance share. Where daily Labor % was already entered in the master file, that value is used directly.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="row row-12-2">
+        <div class="card">
+          <h2>Performance by Day of Week (Spring 2026)</h2>
+          <div class="chart-wrap"><canvas id="sa-dow-chart"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>Revenue Mix</h2>
+          <p class="section-note">Spring 2026 Fri/Sat/Sun breakdown.</p>
+          <div class="chart-wrap"><canvas id="sa-mix-chart"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="card">
+        <h2>Monthly Trend (Spring 2026)</h2>
+        <table class="data" id="monthly-table">
+          <thead><tr>
+            <th>Month</th>
+            <th class="num">Op Days</th>
+            <th class="num">Attendance</th>
+            <th class="num">Revenue</th>
+            <th class="num">Avg Per Cap</th>
+            <th class="num">% of Spring</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 10-2 WINDOW -->
+  <div id="tab-window" class="tab">
+    <div class="section">
+      <div class="row row-4">
+        <div class="card">
+          <div class="kpi-label">10 to 2 Square Sales</div>
+          <div class="kpi-value">$365,251</div>
+          <div class="kpi-sub">38.8% of all Square sales fall in this 4-hour window</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">10 to 2 Transactions</div>
+          <div class="kpi-value">17,567</div>
+          <div class="kpi-sub">Avg ticket $20.79</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">10am Share</div>
+          <div class="kpi-value">4.1%</div>
+          <div class="kpi-sub">Of total 10 to 2 window revenue</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">12pm and 1pm Share</div>
+          <div class="kpi-value">73%</div>
+          <div class="kpi-sub">The actual peak band</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>The 10 to 2 Window: Two Ways to Read It</h2>
+      <p class="section-note">Same data, two operating questions.</p>
+      <div class="row row-2">
+        <div class="card">
+          <h2 style="text-transform:none;font-size:14px;color:var(--green)">A. Where the Money Lives</h2>
+          <div class="chart-wrap"><canvas id="win-money-chart"></canvas></div>
+          <div class="observation">
+            <strong>10am to 2pm is the heartbeat of the day.</strong> 38.8% of all Square sales fall in this band, almost entirely Fri/Sat/Sun. The 12pm and 1pm hours alone do 73% of the window&apos;s volume at the highest average ticket of the day. This is where service quality matters most and where revenue protection is critical.
+          </div>
+        </div>
+        <div class="card">
+          <h2 style="text-transform:none;font-size:14px;color:var(--yellow)">B. Where the Staffing Question Lives</h2>
+          <div class="chart-wrap"><canvas id="win-staffing-chart"></canvas></div>
+          <div class="observation">
+            <strong>10am pulls ~11 transactions on the same labor footprint as the noon hour&apos;s 63.</strong> The hour exists for pre-open prep and the soft on-ramp, but is full team-member staffing at 10am the right call? February time-tracking shows 57.4% of hourly shift time is inside 9am to 3pm. Worth a controlled experiment in fall.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="card">
+        <h2>Hour-by-Hour Detail (10am to 2pm)</h2>
+        <p class="section-note">Square hourly data, Nov 1, 2025 to May 10, 2026, all operating days (~95% Fri/Sat/Sun).</p>
+        <table class="data" id="hourly-table">
+          <thead><tr>
+            <th>Hour</th>
+            <th class="num">Gross Sales</th>
+            <th class="num">Transactions</th>
+            <th class="num">Avg Ticket</th>
+            <th class="num">Tip %</th>
+            <th class="num">% of Window</th>
+            <th class="num">Avg Tx/Day</th>
+            <th>Operating Note</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="row row-12-2">
+        <div class="card">
+          <h2>U-Pick Flowers in the 10 to 2 Window</h2>
+          <p class="section-note">Buckets sold by hour. Bucket sales spike at 12pm and peak at 1pm.</p>
+          <div class="chart-wrap"><canvas id="win-upick-chart"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>U-Pick by Day of Week</h2>
+          <p class="section-note">10 to 2 window, weekend only.</p>
+          <table class="data" style="margin-top:6px">
+            <thead><tr><th>Day</th><th class="num">10-2 Revenue</th><th class="num">Avg/Day</th></tr></thead>
+            <tbody>
+              <tr><td>Friday</td><td class="num">$679.66</td><td class="num">$26.14</td></tr>
+              <tr><td>Saturday</td><td class="num">$14,542.65</td><td class="num">$559.33</td></tr>
+              <tr><td>Sunday</td><td class="num">$20,934.44</td><td class="num">$837.38</td></tr>
+            </tbody>
+          </table>
+          <div class="observation">
+            Sunday outperforms Saturday on U-Pick during 10 to 2 despite Saturday being the higher overall sales day. Worth investigating with the field team to inform bucket prep and field staff planning.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="card">
+        <h2>February Baseline: Labor + COGS Inside the 9 to 3 Window</h2>
+        <p class="section-note">February ran as a lean operations month and serves as the cost-control benchmark.</p>
+        <div class="row row-4">
+          <div>
+            <div class="kpi-label">Feb Revenue</div>
+            <div class="kpi-value small">$220,255</div>
+            <div class="kpi-sub">28 operating days</div>
+          </div>
+          <div>
+            <div class="kpi-label">Hourly Labor (Burdened)</div>
+            <div class="kpi-value small">$82,329</div>
+            <div class="kpi-sub">Excludes Admin and F&amp;B Manager (salaried)</div>
+          </div>
+          <div>
+            <div class="kpi-label">Estimated COGS @ 20%</div>
+            <div class="kpi-value small">$19,022</div>
+            <div class="kpi-sub">Applied to F&amp;B + Bar revenue only</div>
+          </div>
+          <div>
+            <div class="kpi-label">Combined % of Revenue</div>
+            <div class="kpi-value small">46.0%</div>
+            <div class="kpi-sub">Labor + COGS, the baseline</div>
+          </div>
+        </div>
+        <h2 style="margin-top:24px">Labor Cost by Job Inside 9 to 3 (Feb 9-28 time-tracked sample)</h2>
+        <table class="data" id="feb-jobs-table">
+          <thead><tr>
+            <th>Job</th>
+            <th class="num">Shifts</th>
+            <th class="num">Total Hours</th>
+            <th class="num">Hours in 9-3</th>
+            <th class="num">% in 9-3</th>
+            <th class="num">Rate</th>
+            <th class="num">9-3 Cost (Base)</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- SEASON COMPARE -->
+  <div id="tab-compare" class="tab">
+    <div class="section">
+      <h2>The Headline Story: 2024 vs 2025 Holiday Season</h2>
+      <p class="section-note">Same months, side by side.</p>
+      <div class="row row-2">
+        <div class="card">
+          <h2 style="text-transform:none;font-size:14px">November: 2024 vs 2025</h2>
+          <div class="chart-wrap"><canvas id="cmp-nov-chart"></canvas></div>
+        </div>
+        <div class="card">
+          <h2 style="text-transform:none;font-size:14px">December: 2024 vs 2025</h2>
+          <div class="chart-wrap"><canvas id="cmp-dec-chart"></canvas></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px; border-left:3px solid var(--gold)">
+        <h3 style="margin:0 0 8px 0;font-size:13px;text-transform:uppercase;letter-spacing:0.03em">The number that needs an explanation</h3>
+        <p style="margin:0;font-size:13px;color:var(--ink-soft);line-height:1.55">
+          November 2024 reported $29,650 in labor against $297K in revenue. November 2025 reported $192,095 in labor against $384K in revenue. That is a <strong>6.5x jump in labor cost for a 29% increase in revenue</strong>, and an apparent labor % jump from 16% to 50%. The Gusto export only goes back to September 2025, so the 2024 labor number is from the monthly summary file and may be incomplete or scoped differently (for example, contractor spend vs payroll). Before this becomes the season&apos;s headline, the 2024 figure needs a sanity check from Jen. The Spring 2025 labor numbers (Feb-May 2025 at 13% to 33% labor %) look like a more reliable apples-to-apples comparison to Spring 2026.
+        </p>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="card">
+        <h2>Spring Months Across Two Years</h2>
+        <p class="section-note">February through May, 2025 vs 2026. Spring 26 labor data through April pending payroll close on May 17.</p>
+        <div class="chart-wrap tall"><canvas id="cmp-spring-chart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="card">
+        <h2>Per Cap Trend</h2>
+        <p class="section-note">Revenue per guest, month by month. A consistency story.</p>
+        <div class="chart-wrap"><canvas id="cmp-percap-chart"></canvas></div>
+        <div class="observation">
+          Per cap is remarkably stable across both years and across day types in the $20 to $26 band. That consistency is a quiet strength — it means the guest experience and pricing model are doing their job. Volatility in per cap would be a red flag. The flat line is the good outcome.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-meta">
+    Built May 15, 2026 &middot; Data sources: Gusto payroll export (Sep 1, 2025 to May 15, 2026), Ananda master reporting CSVs (Fall/Holiday 2025 and Spring 2026), monthly comparison summary, combined Sales/Labor/COGS report.<br>
+    Burdened labor cost includes employer taxes and employer contributions. Load factor 1.33x = $1.13M burdened on $850K gross wages.<br>
+    Spring 2026 daily labor figures marked <span class="est-flag">est</span> are allocated from bi-weekly Gusto totals by attendance share within each pay period.<br>
+    Refresh by dropping updated CSVs into the build pipeline. Next planned refresh: after May 17 payroll close.
+  </div>
+</main>
+
+<script>
+const DATA = {"meta": {"built": "2026-05-15", "season_window": "September 22, 2025 to May 10, 2026", "pay_periods_covered": 18, "pay_period_window": "Sep 22, 2025 to May 3, 2026", "status": "Season in progress. Sales data through May 10. Payroll closed through May 3."}, "headline": {"gross_wages": 849952.99, "regular_wages": 826821.7, "overtime_wages": 22681.56, "total_hours": 44377.992997, "ot_hours": 619.13, "ot_pct": 0.0139512092185389, "paycheck_tips": 126926.12, "bonuses": 300.0, "blended_rate": 19.1525783975282, "burdened_cost": 1131084.25, "employer_taxes": 98756.33, "load_factor": 1.3307609518498194, "net_take_home": 904475.8999999999}, "months": ["October 2025", "November 2025", "December 2025", "January 2026", "February 2026", "March 2026", "April 2026", "May 2026"], "dept_labor_cost": {"Food and Beverage": [42664.18, 75211.09, 30677.0, 17901.6, 20573.61, 24834.05, 20515.08, 8751.79], "Bartender": [15568.85, 18743.34, 9577.87, 5218.43, 5269.52, 7786.83, 7238.59, 3310.86], "Admissions & Retail": [13244.66, 20408.76, 7946.65, 6854.69, 6849.5, 8227.58, 6533.73, 3018.86], "Attractions and Parking": [23852.66, 42388.85, 17192.38, 11504.6, 14041.83, 20566.2, 14757.22, 6068.92], "Farm": [22715.22, 32572.36, 21262.84, 20337.64, 19003.43, 16083.6, 21137.39, 9853.5], "Admin": [20566.18, 33031.73, 16536.79, 8990.03, 9581.63, 11593.51, 10422.63, 4859.69], "Maintenance/Custodial/Tractor": [4885.82, 7709.95, 3983.38, 3058.91, 3803.51, 4668.08, 3655.01, 1890.65]}, "dept_labor_hours": {"Food and Beverage": [3524.04, 2259.14, 984.98, 503.0, 136.8, 979.81, 0.0, 0.0], "Bartender": [99.32, 8.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "Admissions & Retail": [0.0, 540.0, 0.0, 0.0, 0.0, 33.0, 0.0, 0.0], "Attractions and Parking": [77.34, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "Farm": [1132.01, 153.0, 154.8, 30.0, 45.0, 157.92, 241.6, 208.0], "Admin": [2849.26, 1648.65, 1348.51, 756.9, 870.0, 2338.13, 1167.25, 435.0], "Maintenance/Custodial/Tractor": [318.63, 472.565, 242.183, 186.518, 230.615, 284.797, 222.199999, 114.8], "Overtime Cost ($) only": [null, null, null, null, null, null, null, null]}, "dept_burdened": {"Food and Beverage": {"emp_tax": 37352.96, "empr_tax": 28445.28, "net_pay": 250235.11, "check": 252886.77, "employer_cost": 318873.01}, "Admissions & Retail": {"emp_tax": 10444.54, "empr_tax": 8958.34, "net_pay": 79028.62, "check": 80324.02, "employer_cost": 99726.9}, "Attractions and Parking": {"emp_tax": 13788.28, "empr_tax": 17440.36, "net_pay": 147995.05, "check": 148092.84, "employer_cost": 179321.48}, "Farm": {"emp_tax": 26295.81, "empr_tax": 16499.02, "net_pay": 161182.87, "check": 163484.3, "employer_cost": 206609.3}, "Bartender": {"emp_tax": 17539.57, "empr_tax": 12644.67, "net_pay": 114435.98, "check": 114435.98, "employer_cost": 144620.22}, "Admin": {"emp_tax": 17087.0, "empr_tax": 10772.91, "net_pay": 111689.76, "check": 112570.68, "employer_cost": 140430.59}, "Maintenance/Custodial/Tractor": {"emp_tax": 4825.69, "empr_tax": 3995.75, "net_pay": 32627.85, "check": 32681.31, "employer_cost": 41502.75}}, "periods": ["2025-09-22 - 2025-10-05", "2025-10-06 - 2025-10-19", "2025-10-20 - 2025-11-02", "2025-11-03 - 2025-11-16", "2025-11-17 - 2025-11-30", "2025-12-01 - 2025-12-14", "2025-12-15 - 2025-12-28", "2025-12-29 - 2026-01-11", "2026-01-12 - 2026-01-25", "2026-01-26 - 2026-02-08", "2026-02-09 - 2026-02-22", "2026-02-23 - 2026-03-08", "2026-03-09 - 2026-03-22", "2026-03-23 - 2026-04-05", "2026-04-06 - 2026-04-19", "2026-04-20 - 2026-05-03"], "period_cost": {"Food and Beverage": [16991.49, 25672.69, 28219.06, 25642.03, 21350.0, 19033.54, 11643.46, 7147.29, 10754.31, 7310.22, 13263.39, 10775.51, 14058.54, 10424.78, 10090.3, 8751.79], "Bartender": [8241.51, 7327.34, 6281.58, 6110.14, 6351.62, 6211.39, 3366.48, 2565.65, 2652.78, 1453.94, 3815.58, 2987.11, 4799.72, 3336.67, 3901.92, 3310.86], "Admissions & Retail": [6983.65, 6261.01, 6832.62, 6487.88, 7088.26, 4832.23, 3114.42, 2723.15, 4131.54, 2449.22, 4400.28, 3798.9, 4428.68, 3193.54, 3340.19, 3018.86], "Attractions and Parking": [11200.39, 12652.27, 13749.34, 13365.63, 15273.88, 11296.82, 5895.56, 4299.18, 7205.42, 4031.21, 10010.62, 7861.48, 12704.72, 7826.66, 6930.56, 6068.92], "Farm": [10782.24, 11932.98, 10919.06, 10857.39, 10795.91, 10837.39, 10425.45, 10392.34, 9945.3, 9729.62, 9273.81, 6970.34, 9113.26, 10280.9, 10856.49, 9853.5], "Admin": [10348.34, 10217.84, 10255.0, 11277.44, 11499.29, 9630.59, 6906.2, 3909.94, 5080.09, 4279.69, 5301.94, 5497.69, 6095.82, 5334.57, 5088.06, 4859.69], "Maintenance/Custodial/Tractor": [2271.44, 2614.38, 2701.56, 2565.24, 2443.15, 2210.89, 1772.49, 1190.68, 1868.23, 1359.42, 2444.09, 1935.98, 2732.1, 1657.73, 1997.28, 1890.65], "Unassigned": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ALL DEPARTMENTS": [66819.06, 76678.51, 78958.22, 76305.75, 74802.11, 64052.85, 43124.06, 32228.23, 41637.67, 30613.32, 48509.71, 39827.01, 53932.84, 42054.85, 42204.8, 37754.27]}, "period_hours": {"Food and Beverage": [993.398, 1409.111, 1591.496, 1426.136, 1141.896, 1027.322, 599.804, 342.07, 438.287, 277.299, 597.284, 473.233, 678.53, 481.8, 469.499998, 383.07], "Bartender": [495.55, 439.682, 372.098, 361.648, 374.432, 367.9, 199.315, 149.09, 155.885, 83.8, 219.733, 173.633, 279.13, 184.18, 205.516668, 176.51], "Admissions & Retail": [461.538, 399.868, 440.504, 416.446, 438.265, 308.134, 199.799, 166.26, 261.168, 150.9, 283.084, 240.716, 280.32, 203.91, 210.416667, 183.19], "Attractions and Parking": [772.874, 873.033, 950.601, 924.548, 1053.933, 777.78, 396.067, 292.05, 487.979, 270.95, 668.018, 533.469, 889.92, 546.72, 482.683335, 426.01], "Farm": [478.351, 557.189, 501.465, 498.298, 491.018, 482.382, 462.877, 463.17, 431.667, 418.0, 391.668, 345.834, 391.0, 453.33, 484.083331, 428.726666], "Admin": [274.25, 271.25, 290.0, 331.4, 336.5, 257.75, 199.0, 131.75, 170.4, 145.75, 175.5, 180.0, 193.75, 176.25, 170.583333, 163.0], "Maintenance/Custodial/Tractor": [156.232, 162.398, 165.814, 156.883, 149.868, 134.366, 107.817, 73.35, 113.168, 82.516, 148.099, 118.067, 166.73, 100.55, 121.649999, 114.8], "Unassigned": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ALL DEPARTMENTS": [3632.193, 4112.531, 4311.978, 4115.359, 3985.912, 3355.634, 2164.679, 1617.74, 2058.554, 1429.215, 2483.386, 2064.952, 2879.38, 2146.74, 2144.433331, 1875.306666]}, "period_total_cost": [56470.72, 66460.67, 68703.22, 65028.31, 63302.82, 54422.26, 36217.86, 28318.29, 36557.58, 26333.63, 43207.77, 34329.32, 47837.020000000004, 36720.28, 37116.74, 32894.58], "period_total_hours": [3357.943, 3841.281, 4021.978, 3783.959, 3649.412, 3097.884, 1965.679, 1485.99, 1888.154, 1283.465, 2307.886, 1884.952, 2685.63, 1970.49, 1973.849998, 1712.306666], "ot_cost": {"Food and Beverage": [1800.3, 1723.74, 810.69, 912.59, 535.86, 413.79, 571.19, 0.0, 503.0, 0.0, 136.8, 0.0, 979.81, 0.0, 0.0, 0.0], "Bartender": [99.32, 0.0, 0.0, 0.0, 8.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "Admissions & Retail": [0.0, 0.0, 0.0, 7.5, 532.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 33.0, 0.0, 0.0, 0.0], "Attractions and Parking": [0.0, 77.34, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "Farm": [732.0, 400.01, 27.0, 0.0, 126.0, 7.99, 146.81, 0.0, 30.0, 0.0, 45.0, 0.0, 157.92, 6.0, 235.6, 208.0], "Admin": [1489.88, 1359.38, 435.0, 495.9, 717.75, 772.13, 576.38, 304.5, 452.4, 195.75, 674.25, 870.0, 1468.13, 706.88, 460.37, 435.0]}, "ot_hours": {"Food and Beverage": [68.4, 43.567, 20.017, 22.533, 13.433, 10.217, 14.233, 0.0, 7.75, 0.0, 3.8, 0.0, 38.78, 0.0, 0.0, 0.0], "Bartender": [3.9, 0.0, 0.0, 0.0, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "Admissions & Retail": [0.0, 0.0, 0.0, 0.25, 17.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.1, 0.0, 0.0, 0.0], "Attractions and Parking": [0.0, 3.033, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "Farm": [30.5, 16.667, 1.0, 0.0, 5.25, 0.333, 6.117, 0.0, 1.0, 0.0, 1.5, 0.0, 6.58, 0.25, 9.816666, 8.666666], "Admin": [34.25, 31.25, 10.0, 11.4, 16.5, 17.75, 13.25, 7.0, 10.4, 4.5, 15.5, 20.0, 33.75, 16.25, 10.583333, 10.0]}, "tips_by_dept": {"Food and Beverage": {"monthly": [11855.34, 7315.83, 2985.73, 994.28, 2631.43, 4686.76, 3077.82, 945.0], "total": 34492.19}, "Bartender": {"monthly": [300.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "total": 300.0}, "Admissions & Retail": {"monthly": [1760.68, 1479.59, 424.14, 471.52, 988.91, 1521.51, 1060.03, 471.37], "total": 8177.75}, "Attractions and Parking": {"monthly": [3251.75, 2421.24, 1191.32, 735.3, 2012.52, 3138.51, 2115.95, 743.4], "total": 15609.99}, "Farm": {"monthly": [1719.71, 1166.41, 696.86, 496.74, 891.16, 1166.18, 1351.18, 581.24], "total": 8069.48}, "Maintenance/Custodial/Tractor": {"monthly": [671.76, 450.18, 303.67, 215.65, 612.6, 726.3, 473.53, 203.51], "total": 3657.2}, "Unassigned": {"monthly": [43.16, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "total": 43.16}}, "anomalies": [{"period_end": "2025-10-19", "department": "Food and Beverage", "prior": 16991.49, "current": 25672.69, "delta_dollar": 8681.2, "delta_pct": 0.51091458135808, "flag": "\u25b2 Spike up"}, {"period_end": "2025-12-14", "department": "Admissions & Retail", "prior": 7088.26, "current": 4832.23, "delta_dollar": -2256.03, "delta_pct": -0.31827698193915, "flag": "\u25bc Down"}, {"period_end": "2025-12-14", "department": "Attractions and Parking", "prior": 15273.88, "current": 11296.82, "delta_dollar": -3977.06, "delta_pct": -0.26038308537189, "flag": "\u25bc Down"}, {"period_end": "2025-12-28", "department": "Admissions & Retail", "prior": 4832.23, "current": 3114.42, "delta_dollar": -1717.81, "delta_pct": -0.355490115329775, "flag": "\u25bc Down"}, {"period_end": "2025-12-28", "department": "Bartender", "prior": 6211.39, "current": 3366.48, "delta_dollar": -2844.91, "delta_pct": -0.458015033672012, "flag": "\u25bc Down"}, {"period_end": "2025-12-28", "department": "Attractions and Parking", "prior": 11296.82, "current": 5895.56, "delta_dollar": -5401.26, "delta_pct": -0.478122161811908, "flag": "\u25bc Down"}, {"period_end": "2025-12-28", "department": "Food and Beverage", "prior": 19033.54, "current": 11643.46, "delta_dollar": -7390.08, "delta_pct": -0.388266186952086, "flag": "\u25bc Down"}, {"period_end": "2025-12-28", "department": "Admin", "prior": 9630.59, "current": 6906.2, "delta_dollar": -2724.39, "delta_pct": -0.282889210318371, "flag": "\u25bc Down"}, {"period_end": "2026-01-11", "department": "Admin", "prior": 6906.2, "current": 3909.94, "delta_dollar": -2996.26, "delta_pct": -0.433850742810808, "flag": "\u25bc Down"}, {"period_end": "2026-01-11", "department": "Maintenance/Custodial/Tractor", "prior": 1772.49, "current": 1190.68, "delta_dollar": -581.81, "delta_pct": -0.328244447077276, "flag": "\u25bc Down"}, {"period_end": "2026-01-11", "department": "Attractions and Parking", "prior": 5895.56, "current": 4299.18, "delta_dollar": -1596.38, "delta_pct": -0.270776652260345, "flag": "\u25bc Down"}, {"period_end": "2026-01-11", "department": "Food and Beverage", "prior": 11643.46, "current": 7147.29, "delta_dollar": -4496.17, "delta_pct": -0.386154115701003, "flag": "\u25bc Down"}, {"period_end": "2026-01-25", "department": "Admissions & Retail", "prior": 2723.15, "current": 4131.54, "delta_dollar": 1408.39, "delta_pct": 0.517191487799056, "flag": "\u25b2 Spike up"}, {"period_end": "2026-01-25", "department": "Maintenance/Custodial/Tractor", "prior": 1190.68, "current": 1868.23, "delta_dollar": 677.55, "delta_pct": 0.569044579567978, "flag": "\u25b2 Spike up"}, {"period_end": "2026-01-25", "department": "Attractions and Parking", "prior": 4299.18, "current": 7205.42, "delta_dollar": 2906.24, "delta_pct": 0.675998678817821, "flag": "\u25b2 Spike up"}, {"period_end": "2026-01-25", "department": "Food and Beverage", "prior": 7147.29, "current": 10754.31, "delta_dollar": 3607.02, "delta_pct": 0.504669602044971, "flag": "\u25b2 Spike up"}, {"period_end": "2026-01-25", "department": "Admin", "prior": 3909.94, "current": 5080.09, "delta_dollar": 1170.15, "delta_pct": 0.299275692210111, "flag": "\u25b2 Up"}, {"period_end": "2026-02-08", "department": "Maintenance/Custodial/Tractor", "prior": 1868.23, "current": 1359.42, "delta_dollar": -508.81, "delta_pct": -0.272348693683326, "flag": "\u25bc Down"}, {"period_end": "2026-02-08", "department": "Food and Beverage", "prior": 10754.31, "current": 7310.22, "delta_dollar": -3444.09, "delta_pct": -0.320252066380828, "flag": "\u25bc Down"}, {"period_end": "2026-02-08", "department": "Bartender", "prior": 2652.78, "current": 1453.94, "delta_dollar": -1198.84, "delta_pct": -0.451918364885139, "flag": "\u25bc Down"}, {"period_end": "2026-02-08", "department": "Admissions & Retail", "prior": 4131.54, "current": 2449.22, "delta_dollar": -1682.32, "delta_pct": -0.407189570959013, "flag": "\u25bc Down"}, {"period_end": "2026-02-08", "department": "Attractions and Parking", "prior": 7205.42, "current": 4031.21, "delta_dollar": -3174.21, "delta_pct": -0.440530878144508, "flag": "\u25bc Down"}, {"period_end": "2026-02-22", "department": "Food and Beverage", "prior": 7310.22, "current": 13263.39, "delta_dollar": 5953.17, "delta_pct": 0.81436263204117, "flag": "\u25b2 Spike up"}, {"period_end": "2026-02-22", "department": "Maintenance/Custodial/Tractor", "prior": 1359.42, "current": 2444.09, "delta_dollar": 1084.67, "delta_pct": 0.797891747951332, "flag": "\u25b2 Spike up"}, {"period_end": "2026-02-22", "department": "Admissions & Retail", "prior": 2449.22, "current": 4400.28, "delta_dollar": 1951.06, "delta_pct": 0.79660463331183, "flag": "\u25b2 Spike up"}, {"period_end": "2026-02-22", "department": "Bartender", "prior": 1453.94, "current": 3815.58, "delta_dollar": 2361.64, "delta_pct": 1.62430361638032, "flag": "\u25b2 Spike up"}, {"period_end": "2026-02-22", "department": "Attractions and Parking", "prior": 4031.21, "current": 10010.62, "delta_dollar": 5979.41, "delta_pct": 1.48327921393329, "flag": "\u25b2 Spike up"}, {"period_end": "2026-03-22", "department": "Food and Beverage", "prior": 10775.51, "current": 14058.54, "delta_dollar": 3283.03, "delta_pct": 0.30467513834612, "flag": "\u25b2 Up"}, {"period_end": "2026-03-22", "department": "Bartender", "prior": 2987.11, "current": 4799.72, "delta_dollar": 1812.61, "delta_pct": 0.606810596194985, "flag": "\u25b2 Spike up"}, {"period_end": "2026-03-22", "department": "Maintenance/Custodial/Tractor", "prior": 1935.98, "current": 2732.1, "delta_dollar": 796.12, "delta_pct": 0.4112232564386, "flag": "\u25b2 Up"}, {"period_end": "2026-03-22", "department": "Farm", "prior": 6970.34, "current": 9113.26, "delta_dollar": 2142.92, "delta_pct": 0.307434070647917, "flag": "\u25b2 Up"}, {"period_end": "2026-03-22", "department": "Attractions and Parking", "prior": 7861.48, "current": 12704.72, "delta_dollar": 4843.24, "delta_pct": 0.616072291731328, "flag": "\u25b2 Spike up"}, {"period_end": "2026-04-05", "department": "Attractions and Parking", "prior": 12704.72, "current": 7826.66, "delta_dollar": -4878.06, "delta_pct": -0.383956513799596, "flag": "\u25bc Down"}, {"period_end": "2026-04-05", "department": "Food and Beverage", "prior": 14058.54, "current": 10424.78, "delta_dollar": -3633.76, "delta_pct": -0.258473497247936, "flag": "\u25bc Down"}, {"period_end": "2026-04-05", "department": "Admissions & Retail", "prior": 4428.68, "current": 3193.54, "delta_dollar": -1235.14, "delta_pct": -0.278895743201135, "flag": "\u25bc Down"}, {"period_end": "2026-04-05", "department": "Bartender", "prior": 4799.72, "current": 3336.67, "delta_dollar": -1463.05, "delta_pct": -0.304819864492095, "flag": "\u25bc Down"}, {"period_end": "2026-04-05", "department": "Maintenance/Custodial/Tractor", "prior": 2732.1, "current": 1657.73, "delta_dollar": -1074.37, "delta_pct": -0.393239632517112, "flag": "\u25bc Down"}], "daily": [{"date": "2025-09-26", "dow": "Friday", "season": "Fall/Holiday 2025", "attendance": 321.0, "admission": 1401.88, "bar": 2037.52, "fb": 2520.81, "retail": 819.72, "revenue": 7081.88, "per_cap": 17.69, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 3104.487261517383, "labor_hours_est": 184.60347713649597, "labor_pct_est": 0.43837049787872473}, {"date": "2025-09-27", "dow": "Saturday", "season": "Fall/Holiday 2025", "attendance": 744.0, "admission": 1581.05, "bar": 6163.54, "fb": 10013.55, "retail": 4916.12, "revenue": 24152.96, "per_cap": 30.34, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 7195.4471108066455, "labor_hours_est": 427.8660030827197, "labor_pct_est": 0.2979116063127106}, {"date": "2025-09-28", "dow": "Sunday", "season": "Fall/Holiday 2025", "attendance": 724.0, "admission": 10681.97, "bar": 5308.48, "fb": 7715.91, "retail": 3661.87, "revenue": 29013.7, "per_cap": 25.32, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 7002.021113204316, "labor_hours_est": 416.36422880630244, "labor_pct_est": 0.241334993923709}, {"date": "2025-10-03", "dow": "Friday", "season": "Fall/Holiday 2025", "attendance": 382.0, "admission": 1853.97, "bar": 1861.03, "fb": 3446.99, "retail": 1229.98, "revenue": 9084.41, "per_cap": 18.93, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 3694.436554204487, "labor_hours_est": 219.6838886795684, "labor_pct_est": 0.4066787556048755}, {"date": "2025-10-04", "dow": "Saturday", "season": "Fall/Holiday 2025", "attendance": 2144.0, "admission": 3919.75, "bar": 8889.09, "fb": 17019.12, "retail": 8494.83, "revenue": 43680.47, "per_cap": 18.55, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 20735.266942969687, "labor_hours_est": 1232.9902024319235, "labor_pct_est": 0.47470338444091115}, {"date": "2025-10-05", "dow": "Sunday", "season": "Fall/Holiday 2025", "attendance": 1524.0, "admission": 11128.3, "bar": 6462.96, "fb": 12601.03, "retail": 2825.82, "revenue": 37030.97, "per_cap": 17.0, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 14739.061017297481, "labor_hours_est": 876.4351998629902, "labor_pct_est": 0.3980198470981851}, {"date": "2025-10-10", "dow": "Friday", "season": "Fall/Holiday 2025", "attendance": 715.0, "admission": 2960.47, "bar": 1901.04, "fb": 2579.36, "retail": 887.2, "revenue": 9094.52, "per_cap": 8.58, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 4033.5607376283847, "labor_hours_est": 233.1309663865546, "labor_pct_est": 0.44351551677585893}, {"date": "2025-10-11", "dow": "Saturday", "season": "Fall/Holiday 2025", "attendance": 2480.0, "admission": 5229.82, "bar": 13513.01, "fb": 20964.14, "retail": 9222.92, "revenue": 56805.86, "per_cap": 20.8, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 13990.532348697054, "labor_hours_est": 808.6220932009168, "labor_pct_est": 0.24628678007334198}, {"date": "2025-10-12", "dow": "Sunday", "season": "Fall/Holiday 2025", "attendance": 2811.0, "admission": 19329.55, "bar": 14795.85, "fb": 20693.14, "retail": 5601.51, "revenue": 67559.18, "per_cap": 17.16, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 15857.81710975299, "labor_hours_est": 916.5470580595874, "labor_pct_est": 0.23472483102596853}, {"date": "2025-10-17", "dow": "Friday", "season": "Fall/Holiday 2025", "attendance": 865.0, "admission": 2405.01, "bar": 3136.76, "fb": 4522.17, "retail": 584.26, "revenue": 11439.67, "per_cap": 10.44, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 4879.762290976996, "labor_hours_est": 282.03956073338423, "labor_pct_est": 0.42656495257092175}, {"date": "2025-10-18", "dow": "Saturday", "season": "Fall/Holiday 2025", "attendance": 2399.0, "admission": 4920.37, "bar": 13388.19, "fb": 21797.9, "retail": 4842.6, "revenue": 54034.9, "per_cap": 20.47, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 13533.583509888804, "labor_hours_est": 782.2114522536287, "labor_pct_est": 0.2504600454500481}, {"date": "2025-10-19", "dow": "Sunday", "season": "Fall/Holiday 2025", "attendance": 2511.0, "admission": 20431.3, "bar": 10484.95, "fb": 20653.12, "retail": 11598.66, "revenue": 71438.33, "per_cap": 20.31, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 14165.414003055768, "labor_hours_est": 818.7298693659282, "labor_pct_est": 0.19828870583978891}, {"date": "2025-10-24", "dow": "Friday", "season": "Fall/Holiday 2025", "attendance": 676.0, "admission": 2322.03, "bar": 4131.61, "fb": 5287.72, "retail": 603.24, "revenue": 14569.39, "per_cap": 18.12, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 6022.222085062241, "labor_hours_est": 352.54890145228217, "labor_pct_est": 0.4133475790724417}, {"date": "2025-10-25", "dow": "Saturday", "season": "Fall/Holiday 2025", "attendance": 2032.0, "admission": 4733.11, "bar": 10312.08, "fb": 15866.87, "retail": 3762.06, "revenue": 40867.98, "per_cap": 17.78, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 18102.30070539419, "labor_hours_est": 1059.7327925311204, "labor_pct_est": 0.4429458149239133}, {"date": "2025-10-26", "dow": "Sunday", "season": "Fall/Holiday 2025", "attendance": 2065.0, "admission": 14813.6, "bar": 7923.29, "fb": 14222.62, "retail": 7955.43, "revenue": 49984.77, "per_cap": 17.03, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 18396.28491960581, "labor_hours_est": 1076.9430199688798, "labor_pct_est": 0.3680378027068207}, {"date": "2025-10-31", "dow": "Friday", "season": "Fall/Holiday 2025", "attendance": 244.0, "admission": 826.41, "bar": 323.95, "fb": 1171.0, "retail": 159.46, "revenue": 2766.72, "per_cap": 7.95, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 2173.7014626556015, "labor_hours_est": 127.25137863070539, "labor_pct_est": 0.7856600822112833}, {"date": "2025-11-01", "dow": "Saturday", "season": "Fall/Holiday 2025", "attendance": 1214.0, "admission": 1096.77, "bar": 6866.89, "fb": 13132.75, "retail": 3515.58, "revenue": 27254.52, "per_cap": 21.55, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 10815.055637966805, "labor_hours_est": 633.1277608921162, "labor_pct_est": 0.39681695505797954}, {"date": "2025-11-02", "dow": "Sunday", "season": "Fall/Holiday 2025", "attendance": 1481.0, "admission": 4227.73, "bar": 7097.85, "fb": 12945.86, "retail": 7417.61, "revenue": 34628.88, "per_cap": 20.53, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 13193.655189315354, "labor_hours_est": 772.3741465248963, "labor_pct_est": 0.38100149901802643}, {"date": "2025-11-07", "dow": "Friday", "season": "Fall/Holiday 2025", "attendance": 191.0, "admission": 1297.86, "bar": 824.74, "fb": 1607.14, "retail": 548.28, "revenue": 4572.91, "per_cap": 17.15, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 3665.999766824085, "labor_hours_est": 213.322363931523, "labor_pct_est": 0.801677655327589}, {"date": "2025-11-08", "dow": "Saturday", "season": "Fall/Holiday 2025", "attendance": 685.0, "admission": 488.47, "bar": 4496.49, "fb": 6362.97, "retail": 1758.69, "revenue": 14722.98, "per_cap": 20.78, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 13147.695498819361, "labor_hours_est": 765.0566455135773, "labor_pct_est": 0.893005050527771}, {"date": "2025-11-09", "dow": "Sunday", "season": "Fall/Holiday 2025", "attendance": 592.0, "admission": 3338.34, "bar": 3190.93, "fb": 5297.31, "retail": 2194.46, "revenue": 15335.57, "per_cap": 20.27, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 11362.679905548997, "labor_hours_est": 661.1876410861865, "labor_pct_est": 0.7409362616159033}, {"date": "2025-11-14", "dow": "Friday", "season": "Fall/Holiday 2025", "attendance": 195.0, "admission": 701.29, "bar": 831.78, "fb": 1293.4, "retail": 298.42, "revenue": 3363.83, "per_cap": 13.65, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 3742.7746310507673, "labor_hours_est": 217.78984799291615, "labor_pct_est": 1.112652729493098}, {"date": "2025-11-15", "dow": "Saturday", "season": "Fall/Holiday 2025", "attendance": 863.0, "admission": 1675.15, "bar": 5766.94, "fb": 9067.61, "retail": 2314.3, "revenue": 20763.31, "per_cap": 22.12, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 16564.17695690673, "labor_hours_est": 963.8596862455724, "labor_pct_est": 0.7977618672989387}, {"date": "2025-11-16", "dow": "Sunday", "season": "Fall/Holiday 2025", "attendance": 862.0, "admission": 3331.94, "bar": 3424.82, "fb": 8420.3, "retail": 2895.13, "revenue": 19373.2, "per_cap": 18.61, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 16544.98324085006, "labor_hours_est": 962.7428152302243, "labor_pct_est": 0.8540139595343081}, {"date": "2025-11-21", "dow": "Friday", "season": "Fall/Holiday 2025", "attendance": 158.0, "admission": 387.18, "bar": 1144.5, "fb": 1877.03, "retail": 169.91, "revenue": 3783.51, "per_cap": 21.5, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 1697.2417376548447, "labor_hours_est": 97.84610487018496, "labor_pct_est": 0.4485892035847254}, {"date": "2025-11-22", "dow": "Saturday", "season": "Fall/Holiday 2025", "attendance": 803.0, "admission": 804.53, "bar": 4969.17, "fb": 8278.79, "retail": 1991.88, "revenue": 17348.27, "per_cap": 20.6, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 8625.855160359748, "labor_hours_est": 497.2811532326489, "labor_pct_est": 0.49721702281321123}, {"date": "2025-11-23", "dow": "Sunday", "season": "Fall/Holiday 2025", "attendance": 861.0, "admission": 2572.75, "bar": 4372.42, "fb": 7752.44, "retail": 3541.34, "revenue": 20077.27, "per_cap": 20.33, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 9248.893266587476, "labor_hours_est": 533.1993436280333, "labor_pct_est": 0.4606648845479229}, {"date": "2025-11-28", "dow": "Friday", "season": "Fall/Holiday 2025", "attendance": 2045.0, "admission": 2124.55, "bar": 7352.81, "fb": 14017.38, "retail": 2987.99, "revenue": 29871.71, "per_cap": 13.57, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 21967.46426268454, "labor_hours_est": 1266.4258510096724, "labor_pct_est": 0.7353935969077279}, {"date": "2025-11-29", "dow": "Saturday", "season": "Fall/Holiday 2025", "attendance": 1187.0, "admission": 4193.91, "bar": 6758.57, "fb": 10663.09, "retail": 1630.18, "revenue": 25273.74, "per_cap": 17.76, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 12750.797105039877, "labor_hours_est": 735.0843448158831, "labor_pct_est": 0.504507726400599}, {"date": "2025-11-30", "dow": "Sunday", "season": "Fall/Holiday 2025", "attendance": 839.0, "admission": 14931.42, "bar": 3084.15, "fb": 6469.92, "retail": 2455.96, "revenue": 28323.84, "per_cap": 15.96, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 9012.56846767351, "labor_hours_est": 519.575202443577, "labor_pct_est": 0.3181972666020395}, {"date": "2025-12-05", "dow": "Friday", "season": "Fall/Holiday 2025", "attendance": 220.0, "admission": 1036.78, "bar": 1448.51, "fb": 1463.87, "retail": 187.9, "revenue": 4672.89, "per_cap": 16.53, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 3093.77188630491, "labor_hours_est": 176.1071007751938, "labor_pct_est": 0.6620682032542837}, {"date": "2025-12-06", "dow": "Saturday", "season": "Fall/Holiday 2025", "attendance": 660.0, "admission": 1067.27, "bar": 3192.74, "fb": 5807.7, "retail": 1506.78, "revenue": 12699.6, "per_cap": 17.62, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 9281.31565891473, "labor_hours_est": 528.3213023255814, "labor_pct_est": 0.7308352750413185}, {"date": "2025-12-07", "dow": "Sunday", "season": "Fall/Holiday 2025", "attendance": 397.0, "admission": 1926.35, "bar": 2388.16, "fb": 3507.41, "retail": 1252.54, "revenue": 10496.91, "per_cap": 21.59, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 5582.851994832042, "labor_hours_est": 317.7932682170543, "labor_pct_est": 0.531856707815161}, {"date": "2025-12-12", "dow": "Friday", "season": "Fall/Holiday 2025", "attendance": 597.0, "admission": 1058.48, "bar": 3165.16, "fb": 4935.76, "retail": 352.44, "revenue": 11102.16, "per_cap": 16.82, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 8395.371891472869, "labor_hours_est": 477.8906325581395, "labor_pct_est": 0.7561926590386797}, {"date": "2025-12-13", "dow": "Saturday", "season": "Fall/Holiday 2025", "attendance": 1046.0, "admission": 580.65, "bar": 5955.54, "fb": 9496.69, "retail": 1590.48, "revenue": 21297.09, "per_cap": 19.81, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 14709.479059431524, "labor_hours_est": 837.3092155038759, "labor_pct_est": 0.6906802318735341}, {"date": "2025-12-14", "dow": "Sunday", "season": "Fall/Holiday 2025", "attendance": 950.0, "admission": 4582.62, "bar": 4082.47, "fb": 9680.87, "retail": 2820.55, "revenue": 23496.98, "per_cap": 19.91, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 13359.469509043929, "labor_hours_est": 760.462480620155, "labor_pct_est": 0.5685611303684103}, {"date": "2025-12-19", "dow": "Friday", "season": "Fall/Holiday 2025", "attendance": 805.0, "admission": 1629.33, "bar": 5681.96, "fb": 7742.54, "retail": 1027.84, "revenue": 17463.44, "per_cap": 19.67, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 11064.659316888044, "labor_hours_est": 600.5205294117646, "labor_pct_est": 0.6335899065068534}, {"date": "2025-12-20", "dow": "Saturday", "season": "Fall/Holiday 2025", "attendance": 881.0, "admission": 12053.55, "bar": 9099.56, "fb": 12731.61, "retail": 1537.01, "revenue": 39364.35, "per_cap": 31.0, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 12109.273115749525, "labor_hours_est": 657.2156352941176, "labor_pct_est": 0.307620298969741}, {"date": "2025-12-21", "dow": "Sunday", "season": "Fall/Holiday 2025", "attendance": 949.0, "admission": 11524.94, "bar": 8365.34, "fb": 14352.66, "retail": 3812.58, "revenue": 41675.12, "per_cap": 31.77, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 13043.927567362429, "labor_hours_est": 707.9428352941177, "labor_pct_est": 0.3129907620508934}, {"date": "2026-01-10", "dow": "Saturday", "season": "Spring 2026", "attendance": 401.0, "admission": 8157.76, "bar": 2074.08, "fb": 4467.91, "retail": 1251.88, "revenue": 16493.32, "per_cap": 20.79, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 14921.989868593955, "labor_hours_est": 783.0249540078843, "labor_pct_est": 0.9047293006255839}, {"date": "2026-01-11", "dow": "Sunday", "season": "Spring 2026", "attendance": 360.0, "admission": 6556.41, "bar": 1586.36, "fb": 4404.14, "retail": 1362.02, "revenue": 14677.96, "per_cap": 22.56, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 13396.300131406046, "labor_hours_est": 702.9650459921157, "labor_pct_est": 0.9126813352404589}, {"date": "2026-01-17", "dow": "Saturday", "season": "Spring 2026", "attendance": 513.0, "admission": 8268.19, "bar": 2585.96, "fb": 5632.15, "retail": 1662.37, "revenue": 18148.67, "per_cap": 19.26, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 12403.464642857143, "labor_hours_est": 640.6236785714286, "labor_pct_est": 0.6834365627264777}, {"date": "2026-01-18", "dow": "Sunday", "season": "Spring 2026", "attendance": 133.0, "admission": 2088.21, "bar": 937.51, "fb": 1522.57, "retail": 539.84, "revenue": 5365.95, "per_cap": 24.64, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 3215.713055555556, "labor_hours_est": 166.0876203703704, "labor_pct_est": 0.5992812187134722}, {"date": "2026-01-23", "dow": "Friday", "season": "Spring 2026", "attendance": 96.0, "admission": 1820.68, "bar": 626.77, "fb": 1007.2, "retail": 315.89, "revenue": 3871.47, "per_cap": 21.36, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 2321.1161904761902, "labor_hours_est": 119.88279365079364, "labor_pct_est": 0.5995438917197319}, {"date": "2026-01-24", "dow": "Saturday", "season": "Spring 2026", "attendance": 428.0, "admission": 6712.66, "bar": 2205.44, "fb": 4244.24, "retail": 1855.76, "revenue": 16032.54, "per_cap": 21.78, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 10348.309682539684, "labor_hours_est": 534.477455026455, "labor_pct_est": 0.6454566576811711}, {"date": "2026-01-25", "dow": "Sunday", "season": "Spring 2026", "attendance": 342.0, "admission": 4720.97, "bar": 1393.45, "fb": 2986.46, "retail": 921.59, "revenue": 10715.69, "per_cap": 17.53, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 8268.976428571428, "labor_hours_est": 427.08245238095236, "labor_pct_est": 0.7716699931195684}, {"date": "2026-02-06", "dow": "Friday", "season": "Spring 2026", "attendance": 158.0, "admission": 2741.15, "bar": 1174.58, "fb": 1444.75, "retail": 292.92, "revenue": 5975.25, "per_cap": 20.47, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 3755.1566245487365, "labor_hours_est": 183.0211823104693, "labor_pct_est": 0.6284518011043448}, {"date": "2026-02-07", "dow": "Saturday", "season": "Spring 2026", "attendance": 553.0, "admission": 9126.61, "bar": 3804.22, "fb": 6436.75, "retail": 1673.35, "revenue": 22350.21, "per_cap": 23.91, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 13143.048185920577, "labor_hours_est": 640.5741380866425, "labor_pct_est": 0.5880503219397303}, {"date": "2026-02-08", "dow": "Sunday", "season": "Spring 2026", "attendance": 397.0, "admission": 6663.07, "bar": 1823.44, "fb": 4008.8, "retail": 904.74, "revenue": 14240.52, "per_cap": 19.09, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 9435.425189530686, "labor_hours_est": 459.869679602888, "labor_pct_est": 0.6625758883475242}, {"date": "2026-02-13", "dow": "Friday", "season": "Spring 2026", "attendance": 205.0, "admission": 4655.5, "bar": 1047.73, "fb": 2350.4, "retail": 706.78, "revenue": 8760.41, "per_cap": 20.02, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 2056.557429765498, "labor_hours_est": 109.84830044114233, "labor_pct_est": 0.23475584245092387}, {"date": "2026-02-14", "dow": "Saturday", "season": "Spring 2026", "attendance": 1015.0, "admission": 15247.38, "bar": 5491.69, "fb": 10757.95, "retail": 2745.24, "revenue": 36848.63, "per_cap": 21.28, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 10182.467274204782, "labor_hours_est": 543.8830485256559, "labor_pct_est": 0.27633231613237136}, {"date": "2026-02-15", "dow": "Sunday", "season": "Spring 2026", "attendance": 764.0, "admission": 11135.36, "bar": 5161.29, "fb": 8495.01, "retail": 820.33, "revenue": 27760.44, "per_cap": 21.76, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 7664.438421174831, "labor_hours_est": 409.38586115625725, "labor_pct_est": 0.2760921088129306}, {"date": "2026-02-16", "dow": "Monday", "season": "Spring 2026", "attendance": 1052.0, "admission": 9596.44, "bar": 2886.98, "fb": 9099.82, "retail": 496.34, "revenue": 23968.87, "per_cap": 13.66, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 10553.650810308798, "labor_hours_est": 563.7093271418621, "labor_pct_est": 0.4403065647362099}, {"date": "2026-02-20", "dow": "Friday", "season": "Spring 2026", "attendance": 294.0, "admission": 3247.88, "bar": 2306.16, "fb": 2847.44, "retail": 724.11, "revenue": 9335.94, "per_cap": 20.71, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 2949.404313907592, "labor_hours_est": 157.53853819363826, "labor_pct_est": 0.3159193732937007}, {"date": "2026-02-21", "dow": "Saturday", "season": "Spring 2026", "attendance": 667.0, "admission": 10943.94, "bar": 3642.73, "fb": 8088.65, "retail": 3417.51, "revenue": 27159.79, "per_cap": 24.31, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 6691.335637334571, "labor_hours_est": 357.4088604597167, "labor_pct_est": 0.2463691964236311}, {"date": "2026-02-22", "dow": "Sunday", "season": "Spring 2026", "attendance": 310.0, "admission": 4781.12, "bar": 2298.92, "fb": 4005.24, "retail": 1305.09, "revenue": 13118.08, "per_cap": 26.89, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 3109.916113303924, "labor_hours_est": 166.11206408172742, "labor_pct_est": 0.23707098243827784}, {"date": "2026-02-27", "dow": "Friday", "season": "Spring 2026", "attendance": 59.0, "admission": 966.21, "bar": 521.68, "fb": 743.0, "retail": 223.44, "revenue": 2525.26, "per_cap": 26.42, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 1028.659156932453, "labor_hours_est": 56.48154799390554, "labor_pct_est": 0.407347820395703}, {"date": "2026-02-28", "dow": "Saturday", "season": "Spring 2026", "attendance": 360.0, "admission": 6645.66, "bar": 2317.69, "fb": 4353.87, "retail": 1483.85, "revenue": 15839.46, "per_cap": 25.54, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 6276.564347384458, "labor_hours_est": 344.63317420010156, "labor_pct_est": 0.3962612581100908}, {"date": "2026-03-01", "dow": "Sunday", "season": "Spring 2026", "attendance": 687.0, "admission": 11452.84, "bar": 3283.81, "fb": 8059.04, "retail": 2505.77, "revenue": 26658.73, "per_cap": 22.13, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 11977.776962925342, "labor_hours_est": 657.6749740985272, "labor_pct_est": 0.4493003591290861}, {"date": "2026-03-06", "dow": "Friday", "season": "Spring 2026", "attendance": 123.0, "admission": 2538.17, "bar": 868.64, "fb": 1594.38, "retail": 923.69, "revenue": 6271.24, "per_cap": 30.35, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 2144.49281868969, "labor_hours_est": 117.74966785170137, "labor_pct_est": 0.3419567451875052}, {"date": "2026-03-07", "dow": "Saturday", "season": "Spring 2026", "attendance": 355.0, "admission": 7035.74, "bar": 2819.4, "fb": 7251.41, "retail": 1837.69, "revenue": 19563.96, "per_cap": 35.29, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 6189.389842559674, "labor_hours_est": 339.8466023362113, "labor_pct_est": 0.3163669238006863}, {"date": "2026-03-08", "dow": "Sunday", "season": "Spring 2026", "attendance": 385.0, "admission": 6537.23, "bar": 2718.07, "fb": 4039.74, "retail": 1583.75, "revenue": 15525.9, "per_cap": 23.35, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 6712.436871508379, "labor_hours_est": 368.56603351955306, "labor_pct_est": 0.4323380204373582}, {"date": "2026-03-13", "dow": "Friday", "season": "Spring 2026", "attendance": 180.0, "admission": 3174.1, "bar": 1522.54, "fb": 2264.5, "retail": 550.3, "revenue": 7644.34, "per_cap": 24.83, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 1292.8924324324325, "labor_hours_est": 72.5845945945946, "labor_pct_est": 0.1691306813187839}, {"date": "2026-03-14", "dow": "Saturday", "season": "Spring 2026", "attendance": 587.0, "admission": 7813.13, "bar": 3862.72, "fb": 6904.73, "retail": 2450.44, "revenue": 22130.86, "per_cap": 24.39, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 4216.265876876878, "labor_hours_est": 236.70642792792796, "labor_pct_est": 0.19051522972342141}, {"date": "2026-03-15", "dow": "Sunday", "season": "Spring 2026", "attendance": 683.0, "admission": 7944.58, "bar": 3905.89, "fb": 7194.57, "retail": 2435.83, "revenue": 22455.67, "per_cap": 21.25, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 4905.808507507508, "labor_hours_est": 275.4182117117117, "labor_pct_est": 0.21846636094614447}, {"date": "2026-03-16", "dow": "Monday", "season": "Spring 2026", "attendance": 148.0, "admission": 2273.12, "bar": 537.86, "fb": 1450.59, "retail": 865.2, "revenue": 5418.55, "per_cap": 21.25, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 1063.044888888889, "labor_hours_est": 59.680666666666674, "labor_pct_est": 0.19618622858308754}, {"date": "2026-03-17", "dow": "Tuesday", "season": "Spring 2026", "attendance": 481.0, "admission": 5064.48, "bar": 1387.33, "fb": 4251.34, "retail": 1341.9, "revenue": 12564.69, "per_cap": 15.59, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 3454.8958888888887, "labor_hours_est": 193.96216666666666, "labor_pct_est": 0.2749686533363647}, {"date": "2026-03-18", "dow": "Wednesday", "season": "Spring 2026", "attendance": 821.0, "admission": 8032.11, "bar": 1625.42, "fb": 6560.68, "retail": 1732.2, "revenue": 18977.33, "per_cap": 13.33, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 5897.0260390390395, "labor_hours_est": 331.0664009009009, "labor_pct_est": 0.3107405540736784}, {"date": "2026-03-19", "dow": "Thursday", "season": "Spring 2026", "attendance": 805.0, "admission": 7818.83, "bar": 1840.31, "fb": 6321.35, "retail": 1664.74, "revenue": 18426.63, "per_cap": 13.18, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 5782.102267267268, "labor_hours_est": 324.61443693693695, "labor_pct_est": 0.3137905448401182}, {"date": "2026-03-20", "dow": "Friday", "season": "Spring 2026", "attendance": 1201.0, "admission": 10601.62, "bar": 4304.67, "fb": 11862.89, "retail": 2380.92, "revenue": 30272.03, "per_cap": 16.38, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 8626.465618618618, "labor_hours_est": 484.30054504504506, "labor_pct_est": 0.28496488734381603}, {"date": "2026-03-21", "dow": "Saturday", "season": "Spring 2026", "attendance": 1217.0, "admission": 14479.29, "bar": 6002.93, "fb": 14348.01, "retail": 3280.14, "revenue": 39471.28, "per_cap": 20.54, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 8741.389390390392, "labor_hours_est": 490.7525090090091, "labor_pct_est": 0.2214620197366387}, {"date": "2026-03-22", "dow": "Sunday", "season": "Spring 2026", "attendance": 537.0, "admission": 7688.32, "bar": 4330.16, "fb": 8015.35, "retail": 393.85, "revenue": 20977.05, "per_cap": 24.75, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 3857.1290900900904, "labor_hours_est": 216.54404054054055, "labor_pct_est": 0.1838737615675269}, {"date": "2026-03-27", "dow": "Friday", "season": "Spring 2026", "attendance": 186.0, "admission": 2821.41, "bar": 1572.32, "fb": 2435.26, "retail": 990.15, "revenue": 8012.0, "per_cap": 27.91, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 1863.058396072013, "labor_hours_est": 99.97576104746318, "labor_pct_est": 0.23253349926011146}, {"date": "2026-03-28", "dow": "Saturday", "season": "Spring 2026", "attendance": 607.0, "admission": 6212.44, "bar": 3730.62, "fb": 7455.62, "retail": 2136.05, "revenue": 20022.78, "per_cap": 22.75, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 6079.980894708128, "labor_hours_est": 326.2649836333879, "labor_pct_est": 0.3036531837591048}, {"date": "2026-03-29", "dow": "Sunday", "season": "Spring 2026", "attendance": 857.0, "admission": 8431.92, "bar": 4400.35, "fb": 8355.18, "retail": 2588.17, "revenue": 24551.99, "per_cap": 18.81, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 8584.091642116748, "labor_hours_est": 460.6410065466448, "labor_pct_est": 0.3496291600850582}, {"date": "2026-04-03", "dow": "Friday", "season": "Spring 2026", "attendance": 349.0, "admission": 6061.98, "bar": 1669.2, "fb": 2800.9, "retail": 1062.52, "revenue": 12159.26, "per_cap": 17.47, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 3495.738603382433, "labor_hours_est": 187.58892798690673, "labor_pct_est": 0.2874959992123232}, {"date": "2026-04-04", "dow": "Saturday", "season": "Spring 2026", "attendance": 979.0, "admission": 12722.82, "bar": 5495.13, "fb": 10387.25, "retail": 2660.36, "revenue": 32642.68, "per_cap": 20.35, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 9806.097686852154, "labor_hours_est": 526.2165057283142, "labor_pct_est": 0.3004072486343693}, {"date": "2026-04-05", "dow": "Sunday", "season": "Spring 2026", "attendance": 688.0, "admission": 9411.99, "bar": 4366.78, "fb": 7283.26, "retail": 1363.4, "revenue": 23002.01, "per_cap": 19.75, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 6891.312776868522, "labor_hours_est": 369.80281505728317, "labor_pct_est": 0.29959611255140406}, {"date": "2026-04-10", "dow": "Friday", "season": "Spring 2026", "attendance": 171.0, "admission": 2007.68, "bar": 1493.58, "fb": 1837.71, "retail": 429.88, "revenue": 5408.64, "per_cap": 22.9, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 2679.1737188687207, "labor_hours_est": 142.47714210975093, "labor_pct_est": 0.49535072011979364}, {"date": "2026-04-11", "dow": "Saturday", "season": "Spring 2026", "attendance": 653.0, "admission": 4713.83, "bar": 4328.77, "fb": 7199.04, "retail": 2589.37, "revenue": 19890.42, "per_cap": 23.24, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 10230.996715913887, "labor_hours_est": 544.0793789337273, "labor_pct_est": 0.5143680583876}, {"date": "2026-04-12", "dow": "Sunday", "season": "Spring 2026", "attendance": 516.0, "admission": 4705.22, "bar": 3628.98, "fb": 6016.98, "retail": 1674.76, "revenue": 16715.11, "per_cap": 23.27, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 8084.524204305614, "labor_hours_est": 429.93102531363445, "labor_pct_est": 0.4836656297389376}, {"date": "2026-04-17", "dow": "Friday", "season": "Spring 2026", "attendance": 175.0, "admission": 1996.23, "bar": 1209.61, "fb": 2075.17, "retail": 856.63, "revenue": 6225.59, "per_cap": 24.17, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 2741.844449134656, "labor_hours_est": 145.80994075559306, "labor_pct_est": 0.44041519745673197}, {"date": "2026-04-18", "dow": "Saturday", "season": "Spring 2026", "attendance": 456.0, "admission": 7115.0, "bar": 3368.79, "fb": 6400.81, "retail": 2314.97, "revenue": 20333.75, "per_cap": 28.99, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 7144.463250316589, "labor_hours_est": 379.9390456260025, "labor_pct_est": 0.35135984510071133}, {"date": "2026-04-19", "dow": "Sunday", "season": "Spring 2026", "attendance": 398.0, "admission": 4548.49, "bar": 2464.56, "fb": 6901.87, "retail": 2423.99, "revenue": 16819.7, "per_cap": 30.83, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 6235.737661460532, "labor_hours_est": 331.6134652612917, "labor_pct_est": 0.37074012387025523}, {"date": "2026-04-24", "dow": "Friday", "season": "Spring 2026", "attendance": 129.0, "admission": 3596.02, "bar": 887.68, "fb": 1347.55, "retail": 771.24, "revenue": 6660.99, "per_cap": 23.76, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 1661.4725215348474, "labor_hours_est": 86.48690677916993, "labor_pct_est": 0.24943327066019427}, {"date": "2026-04-25", "dow": "Saturday", "season": "Spring 2026", "attendance": 861.0, "admission": 5446.22, "bar": 4548.87, "fb": 10365.38, "retail": 4683.12, "revenue": 26106.13, "per_cap": 24.0, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 11089.363108848866, "labor_hours_est": 577.2498196656226, "labor_pct_est": 0.4247800462515457}, {"date": "2026-04-26", "dow": "Sunday", "season": "Spring 2026", "attendance": 393.0, "admission": 5454.11, "bar": 2241.43, "fb": 3601.22, "retail": 2618.95, "revenue": 14251.59, "per_cap": 22.39, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 5061.695356303838, "labor_hours_est": 263.48336716444794, "labor_pct_est": 0.3551670625034707}, {"date": "2026-05-01", "dow": "Friday", "season": "Spring 2026", "attendance": 124.0, "admission": 2003.82, "bar": 836.68, "fb": 1300.81, "retail": 284.98, "revenue": 4436.29, "per_cap": 19.62, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 1597.0743617854348, "labor_hours_est": 83.13470109005482, "labor_pct_est": 0.36000224552169374}, {"date": "2026-05-02", "dow": "Saturday", "season": "Spring 2026", "attendance": 426.0, "admission": 3879.38, "bar": 2184.49, "fb": 4563.6, "retail": 2200.55, "revenue": 13184.02, "per_cap": 21.84, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 5486.723210649961, "labor_hours_est": 285.60792471260766, "labor_pct_est": 0.4161646607521804}, {"date": "2026-05-03", "dow": "Sunday", "season": "Spring 2026", "attendance": 621.0, "admission": 5111.68, "bar": 4097.38, "fb": 6238.62, "retail": 3120.35, "revenue": 18692.98, "per_cap": 21.87, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": 7998.251440877056, "labor_hours_est": 416.3439465880971, "labor_pct_est": 0.42787460538004407}, {"date": "2026-05-08", "dow": "Friday", "season": "Spring 2026", "attendance": 157.0, "admission": 2952.07, "bar": 960.83, "fb": 1834.38, "retail": 1203.48, "revenue": 6957.76, "per_cap": 25.51, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": null, "labor_hours_est": null, "labor_pct_est": null}, {"date": "2026-05-09", "dow": "Saturday", "season": "Spring 2026", "attendance": 708.0, "admission": 9595.8, "bar": 2916.45, "fb": 7381.65, "retail": 5306.39, "revenue": 25682.25, "per_cap": 22.72, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": null, "labor_hours_est": null, "labor_pct_est": null}, {"date": "2026-05-10", "dow": "Sunday", "season": "Spring 2026", "attendance": 2050.0, "admission": 10354.08, "bar": 3535.29, "fb": 8541.86, "retail": 8781.07, "revenue": 31352.26, "per_cap": 10.24, "labor_hours": null, "labor_spend": null, "labor_pct": null, "labor_spend_est": null, "labor_hours_est": null, "labor_pct_est": null}], "hourly_10_2": {"hours": ["10am", "11am", "12pm", "1pm"], "gross": [14984.22, 83291.48, 133488.67, 133486.43], "transactions": [1084, 4467, 5947, 6069], "avg_ticket": [13.82, 18.65, 22.45, 21.99], "tip_pct": [0.1158, 0.1116, 0.0987, 0.0963], "pct_of_window": [0.041, 0.228, 0.365, 0.365], "avg_per_day_gross": [159.41, 886.08, 1420.09, 1420.07], "avg_tx_per_day": [11.5, 47.5, 63.3, 64.6], "notes": ["Soft open. ~6-8 transactions per operating day. Worth asking whether full staffing at 10am is right.", "Real on-ramp. 5.6x revenue jump from 10am. The hour to be tight before the noon wave.", "Peak hour. Highest average ticket of the day. Service quality here defines the guest experience.", "Sustained peak. Transaction count edges out noon. Not a falloff hour."]}, "upick_hourly": {"hours": ["10am", "11am", "12pm", "1pm"], "gross": [2458.75, 4937.49, 13043.43, 15717.08], "buckets": [125, 251, 657, 792], "transactions": [85, 189, 498, 609]}, "upick_dow": {"days": ["Friday", "Saturday", "Sunday"], "gross_10_2": [679.66, 14542.65, 20934.44], "avg_per_day": [26.14, 559.33, 837.38]}, "dow_data": {"days": ["Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"], "op_days": [15, 16, 17, 1, 1, 1, 1], "attendance_avg": [240.47, 610.69, 595.35, 148, 481, 821, 805], "revenue_avg": [8301.1, 22190.76, 18640.1, 5418.55, 12564.69, 18977.33, 18426.63], "per_cap": [22.79, 23.73, 21.83, 21.25, 15.59, 13.33, 13.18]}, "rev_mix": {"category": ["Admission", "F&B", "Bar", "Retail"], "fri": [52796.2, 37746.34, 21002.67, 11716.93], "sat": [144158.59, 126239.02, 61379.98, 43549.04], "sun": [117713.82, 99669.91, 52173.67, 35343.5], "total": [314668.61, 263655.27, 134556.32, 90609.47], "pct": [0.3916, 0.3281, 0.1675, 0.1128]}, "monthly_spring": {"months": ["Jan 26", "Feb 26", "Mar 26", "Apr 26", "May 26 (thru 5/10)"], "op_days": [7, 10, 17, 12, 6], "attendance": [2273, 3767, 9860, 5768, 4086], "revenue": [85305.6, 147065.36, 318945.03, 200215.87, 100305.56], "per_cap": [21.13, 22.91, 22.12, 23.43, 20.3]}, "season_compare": {"november": {"years": ["Nov 24", "Nov 25"], "op_days": [12, 12], "attendance": [5312, 9281], "revenue": [296936.12, 383930.76], "labor": [29650.45, 192094.71], "labor_hours": [2348, 8362.14], "per_cap": [24.08, 18.52], "labor_pct": [0.16, 0.5003]}, "december": {"years": ["Dec 24", "Dec 25"], "op_days": [10, 9], "attendance": [3415, 6505], "revenue": [205297.46, 235564.28], "labor": [27763.49, 172434.22], "labor_hours": [2184.72, 7260.01], "per_cap": [27.81, 21.64], "labor_pct": [0.176, 0.732]}, "spring": {"years": ["Feb 25", "Mar 25", "Apr 25", "May 25", "Jan 26", "Feb 26", "Mar 26", "Apr 26"], "op_days": [13, 14, 12, 13, 12, 10, 17, 12], "attendance": [6756, 12759, 7292, 4911, 2273, 3767, 9860, 5768], "revenue": [313431.73, 540579.5, 326881.01, 212750.76, 89196.6, 147065.36, 318945.03, 200215.87], "labor": [52240.08, 67022.46, 65163.81, 60140.59, null, null, null, null], "per_cap": [23.88, 21.28, 23.87, 25.86, 21.13, 22.91, 22.12, 23.43], "labor_pct": [0.1879, 0.1271, 0.22, 0.3281, null, null, null, null]}}, "feb_baseline": {"revenue": 220255, "hourly_labor_burdened": 82329, "cogs_estimated": 19022, "combined_pct_of_rev": 0.46, "window_9_3_labor": 47223, "pct_shifts_in_9_3": 0.574, "categories": {"admission": {"revenue": 98122.48, "pct": 0.4455, "cogs": 0}, "fb": {"revenue": 62631.68, "pct": 0.2844, "cogs": 12526.34}, "bar": {"revenue": 32477.11, "pct": 0.1475, "cogs": 6495.42}, "retail": {"revenue": 14793.7, "pct": 0.0672, "cogs": 0}}, "jobs_in_9_3": [{"job": "Farm Hand", "shifts": 58, "hours": 479.25, "hours_9_3": 302.08, "pct_9_3": 0.6303, "rate": 20.51, "cost_9_3": 6195.66}, {"job": "Food & Beverage Team Member", "shifts": 93, "hours": 570.3, "hours_9_3": 303.23, "pct_9_3": 0.5317, "rate": 17.85, "cost_9_3": 5412.66}, {"job": "Attractions & Parking Team Member", "shifts": 127, "hours": 659.75, "hours_9_3": 348.38, "pct_9_3": 0.528, "rate": 14.22, "cost_9_3": 4953.96}, {"job": "Admissions & Retail Team Member", "shifts": 62, "hours": 314.27, "hours_9_3": 195.25, "pct_9_3": 0.6213, "rate": 14.37, "cost_9_3": 2805.74}, {"job": "Bartender", "shifts": 34, "hours": 165.52, "hours_9_3": 96.25, "pct_9_3": 0.5815, "rate": 17.01, "cost_9_3": 1637.21}, {"job": "Food & Beverage Lead", "shifts": 15, "hours": 82.47, "hours_9_3": 59.73, "pct_9_3": 0.7243, "rate": 27.0, "cost_9_3": 1612.71}, {"job": "Attractions Team Lead", "shifts": 29, "hours": 137.1, "hours_9_3": 74.55, "pct_9_3": 0.5438, "rate": 18.7, "cost_9_3": 1394.09}, {"job": "Custodial Lead", "shifts": 13, "hours": 98.85, "hours_9_3": 61.75, "pct_9_3": 0.6247, "rate": 17.0, "cost_9_3": 1049.75}, {"job": "Maintenance/Custodial/Tractor", "shifts": 16, "hours": 100.23, "hours_9_3": 58.65, "pct_9_3": 0.5852, "rate": 16.0, "cost_9_3": 938.4}, {"job": "Admissions & Retail Lead", "shifts": 16, "hours": 78.8, "hours_9_3": 44.47, "pct_9_3": 0.5643, "rate": 20.0, "cost_9_3": 889.4}, {"job": "Bartender Lead", "shifts": 11, "hours": 81.25, "hours_9_3": 43.22, "pct_9_3": 0.5319, "rate": 18.0, "cost_9_3": 777.96}]}, "employees": {"total": 194, "active": 68, "terminated": 126, "by_dept_active": {"Admin": 1, "Admissions & Retail": 9, "Attractions and Parking": 28, "Bartender": 6, "Farm": 6, "Food and Beverage": 15, "Maintenance/Custodial/Tractor": 3}, "by_dept_total": {"Admin": 4, "Admissions & Retail": 14, "Attractions and Parking": 49, "Bartender": 10, "Farm": 8, "Food and Beverage": 50, "Maintenance/Custodial/Tractor": 6}}, "period_total_cost_full": [66819.06, 76678.51, 78958.22, 76305.75, 74802.11, 64052.85, 43124.06, 32228.23, 41637.67, 30613.32, 48509.71, 39827.01, 53932.840000000004, 42054.85, 42204.8, 37754.270000000004], "period_total_hours_full": [3632.193, 4112.531, 4311.978, 4115.359, 3985.912, 3355.634, 2164.679, 1617.74, 2058.554, 1429.215, 2483.386, 2064.952, 2879.38, 2146.7400000000002, 2144.433331, 1875.306666]};
+
+// ---------- UTILS ----------
+const fmt$ = (n, d=0) => n == null ? '—' : '$' + Math.round(n).toLocaleString();
+const fmt$dec = (n) => n == null ? '—' : '$' + n.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+const fmt = (n, d=0) => n == null ? '—' : Number(n).toLocaleString(undefined, {minimumFractionDigits:d, maximumFractionDigits:d});
+const fmtPct = (n, d=1) => n == null ? '—' : (n*100).toFixed(d) + '%';
+
+const COLORS = {
+  ink: '#1a1a1a', soft: '#555', muted: '#888',
+  accent: '#2d4a2b', accentSoft: '#5a7a52',
+  green: '#2d6a3f', yellow: '#c08a1f', red: '#a83a3a',
+  gold: '#b08825', cream: '#f6f3ed',
+  dept: ['#2d4a2b', '#b08825', '#8c4a2f', '#4a6b8a', '#7a5a8a', '#5a7a52', '#a83a3a', '#888']
+};
+
+Chart.defaults.font.family = '-apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif';
+Chart.defaults.font.size = 11;
+Chart.defaults.color = '#555';
+Chart.defaults.plugins.legend.labels.boxWidth = 10;
+Chart.defaults.plugins.legend.labels.boxHeight = 10;
+Chart.defaults.plugins.legend.labels.padding = 12;
+
+// ---------- TAB SWITCHING ----------
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+// ---------- DERIVED METRICS ----------
+const daily = DATA.daily;
+const springDaily = daily.filter(d => d.season === 'Spring 2026');
+const totalRevSpring = springDaily.reduce((s,d) => s + (d.revenue || 0), 0);
+const totalAttSpring = springDaily.reduce((s,d) => s + (d.attendance || 0), 0);
+const avgPerCap = springDaily.filter(d => d.per_cap).reduce((s,d,_,arr) => s + d.per_cap/arr.length, 0);
+
+const fallDaily = daily.filter(d => d.season === 'Fall/Holiday 2025');
+const totalRevFall = fallDaily.reduce((s,d) => s + (d.revenue || 0), 0);
+const totalAttFall = fallDaily.reduce((s,d) => s + (d.attendance || 0), 0);
+
+const totalRev = totalRevSpring + totalRevFall;
+const totalAtt = totalAttSpring + totalAttFall;
+
+const seasonLaborPct = DATA.headline.gross_wages / totalRev;
+
+// Best day
+const bestDay = [...daily].sort((a,b) => (b.revenue||0) - (a.revenue||0))[0];
+
+// ---------- OVERVIEW KPIs ----------
+document.getElementById('kpi-revenue').textContent = fmt$(totalRev);
+document.getElementById('kpi-revenue-sub').textContent = `Fall/Holiday $${Math.round(totalRevFall/1000)}K + Spring $${Math.round(totalRevSpring/1000)}K`;
+document.getElementById('kpi-gross').textContent = fmt$(DATA.headline.gross_wages);
+document.getElementById('kpi-burdened').textContent = fmt$(DATA.headline.burdened_cost);
+document.getElementById('kpi-load').textContent = `${DATA.headline.load_factor.toFixed(2)}x gross (employer taxes + contributions)`;
+document.getElementById('kpi-labor-pct').textContent = fmtPct(seasonLaborPct);
+const laborPctClass = seasonLaborPct < 0.25 ? 'green' : seasonLaborPct < 0.30 ? 'yellow' : 'red';
+const laborPctLabel = seasonLaborPct < 0.25 ? 'under 25% target' : seasonLaborPct < 0.30 ? '25 to 30% range' : 'over 30%';
+document.getElementById('kpi-labor-pct-sub').innerHTML = `<span class="pill ${laborPctClass}">${laborPctLabel}</span> Gross wages ÷ revenue`;
+
+document.getElementById('kpi-attendance').textContent = fmt(totalAtt);
+document.getElementById('kpi-attendance-sub').textContent = `${fmt(totalAttFall)} fall + ${fmt(totalAttSpring)} spring`;
+document.getElementById('kpi-percap').textContent = fmt$dec(avgPerCap);
+document.getElementById('kpi-hours').textContent = fmt(DATA.headline.total_hours);
+document.getElementById('kpi-hours-sub').textContent = `${fmt(DATA.headline.ot_hours)} OT hours (${fmtPct(DATA.headline.ot_pct,2)})`;
+document.getElementById('kpi-active').textContent = DATA.employees.active;
+document.getElementById('kpi-active-sub').textContent = `${DATA.employees.total} total across season (${DATA.employees.terminated} terminated)`;
+
+document.getElementById('kpi-best-day') && (document.getElementById('kpi-best-day').textContent = '');
+
+// ---------- OVERVIEW CHART 1: Period revenue + labor + attendance ----------
+// Aggregate by period
+const periodSummary = DATA.periods.map(p => {
+  const [start, end] = p.split(' - ');
+  const startD = new Date(start); const endD = new Date(end);
+  const days = daily.filter(d => {
+    const dd = new Date(d.date);
+    return dd >= startD && dd <= endD;
+  });
+  return {
+    label: p.substring(5, 10) + ' to ' + p.substring(18, 23),
+    revenue: days.reduce((s,d) => s + (d.revenue||0), 0),
+    attendance: days.reduce((s,d) => s + (d.attendance||0), 0),
+    op_days: days.length
+  };
+});
+const periodIdx = DATA.periods.map((_, i) => i);
+const periodLaborByIdx = DATA.period_total_cost;
+
+new Chart(document.getElementById('ov-chart-1'), {
+  data: {
+    labels: periodSummary.map(p => p.label),
+    datasets: [
+      {type:'bar', label:'Revenue', data: periodSummary.map(p => p.revenue), backgroundColor: COLORS.accent, yAxisID: 'y', order:2},
+      {type:'bar', label:'Labor cost (gross wages)', data: periodLaborByIdx, backgroundColor: COLORS.gold, yAxisID: 'y', order:3},
+      {type:'line', label:'Attendance', data: periodSummary.map(p => p.attendance), borderColor: COLORS.red, backgroundColor: COLORS.red, yAxisID: 'y1', tension: 0.3, pointRadius: 3, borderWidth: 2, order:1},
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    scales: {
+      x: {grid: {display:false}},
+      y: {position:'left', grid:{color:'#eee'}, ticks: {callback: v => '$' + (v/1000) + 'K'}},
+      y1: {position:'right', grid:{display:false}, ticks: {callback: v => fmt(v)}}
+    },
+    plugins: {
+      legend: {position: 'bottom'},
+      tooltip: {
+        callbacks: {
+          label: (ctx) => {
+            const v = ctx.parsed.y;
+            if (ctx.dataset.label === 'Attendance') return `Attendance: ${fmt(v)}`;
+            return `${ctx.dataset.label}: ${fmt$(v)}`;
+          }
+        }
+      }
+    }
+  }
+});
+
+// ---------- OVERVIEW CHART 2: Dept share ----------
+const deptTotals = Object.entries(DATA.dept_labor_cost)
+  .map(([d, vals]) => ({dept: d, total: vals.filter(v=>v).reduce((s,v)=>s+v,0)}))
+  .filter(d => d.total > 0)
+  .sort((a,b) => b.total - a.total);
+
+new Chart(document.getElementById('ov-chart-2'), {
+  type: 'doughnut',
+  data: {
+    labels: deptTotals.map(d => d.dept),
+    datasets: [{
+      data: deptTotals.map(d => d.total),
+      backgroundColor: COLORS.dept.slice(0, deptTotals.length),
+      borderWidth: 1, borderColor: '#fff'
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false, cutout: '55%',
+    plugins: {
+      legend: {position:'bottom', labels:{padding:10, font:{size:11}}},
+      tooltip: {
+        callbacks: {
+          label: (ctx) => {
+            const total = deptTotals.reduce((s,d)=>s+d.total,0);
+            const pct = ((ctx.parsed/total)*100).toFixed(1);
+            return `${ctx.label}: ${fmt$(ctx.parsed)} (${pct}%)`;
+          }
+        }
+      }
+    }
+  }
+});
+
+// ---------- LABOR TAB ----------
+document.getElementById('lab-gross').textContent = fmt$(DATA.headline.gross_wages);
+document.getElementById('lab-burdened').textContent = fmt$(DATA.headline.burdened_cost);
+document.getElementById('lab-load').textContent = `${DATA.headline.load_factor.toFixed(2)}x of gross`;
+document.getElementById('lab-ot').textContent = fmtPct(DATA.headline.ot_pct, 2);
+document.getElementById('lab-ot-sub').textContent = `${fmt$(DATA.headline.overtime_wages)} of OT wages`;
+document.getElementById('lab-rate').textContent = '$' + DATA.headline.blended_rate.toFixed(2);
+
+// Dept table
+const deptOrder = deptTotals.map(d => d.dept);
+const ddBody = document.querySelector('#dept-table tbody');
+deptOrder.forEach((dept, idx) => {
+  const gross = DATA.dept_labor_cost[dept].filter(v=>v).reduce((s,v)=>s+v,0);
+  const otTotal = (DATA.ot_cost[dept] || []).filter(v=>v).reduce((s,v)=>s+v,0);
+  const hrs = DATA.dept_labor_hours[dept].filter(v=>v).reduce((s,v)=>s+v,0);
+  const burd = DATA.dept_burdened[dept]?.employer_cost || null;
+  const load = (burd && gross) ? (burd/gross).toFixed(2) + 'x' : '—';
+  // tips by closest matching dept name
+  const tipsKey = Object.keys(DATA.tips_by_dept).find(k => k.toLowerCase() === dept.toLowerCase()) || Object.keys(DATA.tips_by_dept).find(k => k.toLowerCase().includes(dept.toLowerCase()) || dept.toLowerCase().includes(k.toLowerCase()));
+  const tips = tipsKey ? DATA.tips_by_dept[tipsKey].total : null;
+  // active
+  const activeKey = Object.keys(DATA.employees.by_dept_active).find(k => k === dept) || Object.keys(DATA.employees.by_dept_active).find(k => k.toLowerCase().includes(dept.toLowerCase()) || dept.toLowerCase().includes(k.toLowerCase()));
+  const active = activeKey ? DATA.employees.by_dept_active[activeKey] : 0;
+  const row = document.createElement('tr');
+  row.innerHTML = `
+    <td><span class="legend-dot" style="display:inline-block;background:${COLORS.dept[idx % COLORS.dept.length]};margin-right:8px;width:8px;height:8px;border-radius:2px"></span>${dept}</td>
+    <td class="num">${fmt$(gross)}</td>
+    <td class="num">${otTotal > 0 ? fmt$(otTotal) : '—'}</td>
+    <td class="num">${burd ? fmt$(burd) : '—'}</td>
+    <td class="num">${load}</td>
+    <td class="num">${tips ? fmt$(tips) : '—'}</td>
+    <td class="num">${fmt(hrs, 0)}</td>
+    <td class="num">${active || '—'}</td>
+  `;
+  ddBody.appendChild(row);
+});
+// Totals row
+const totRow = document.createElement('tr');
+totRow.className = 'total';
+const totGross = deptTotals.reduce((s,d) => s + d.total, 0);
+const totOT = deptOrder.reduce((s,d) => s + (DATA.ot_cost[d]||[]).filter(v=>v).reduce((a,b)=>a+b,0), 0);
+const totBurd = Object.values(DATA.dept_burdened).reduce((s,v) => s + v.employer_cost, 0);
+const totHrs = deptOrder.reduce((s,d) => s + DATA.dept_labor_hours[d].filter(v=>v).reduce((a,b)=>a+b,0), 0);
+const totTips = Object.values(DATA.tips_by_dept).reduce((s,v) => s + (v.total||0), 0);
+const totActive = Object.values(DATA.employees.by_dept_active).reduce((s,v) => s+v, 0);
+totRow.innerHTML = `
+  <td>Total</td>
+  <td class="num">${fmt$(totGross)}</td>
+  <td class="num">${fmt$(totOT)}</td>
+  <td class="num">${fmt$(totBurd)}</td>
+  <td class="num">${(totBurd/totGross).toFixed(2)}x</td>
+  <td class="num">${fmt$(totTips)}</td>
+  <td class="num">${fmt(totHrs, 0)}</td>
+  <td class="num">${totActive}</td>
+`;
+ddBody.appendChild(totRow);
+
+// Period chart — stacked bar by dept
+const periodLabels = DATA.periods.map(p => p.substring(5,10));
+new Chart(document.getElementById('lab-period-chart'), {
+  type: 'bar',
+  data: {
+    labels: periodLabels,
+    datasets: deptOrder.map((d, i) => ({
+      label: d,
+      data: DATA.period_cost[d],
+      backgroundColor: COLORS.dept[i % COLORS.dept.length],
+      stack: 'a'
+    }))
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    scales: {
+      x: {stacked: true, grid:{display:false}, ticks: {maxRotation: 50, minRotation: 50}},
+      y: {stacked: true, ticks:{callback: v => '$' + (v/1000) + 'K'}, grid:{color:'#eee'}}
+    },
+    plugins: {
+      legend: {position:'bottom'},
+      tooltip: {
+        callbacks: {
+          label: (ctx) => `${ctx.dataset.label}: ${fmt$(ctx.parsed.y)}`,
+          footer: (items) => {
+            const total = items.reduce((s,i) => s + (i.parsed.y || 0), 0);
+            return 'Period total: ' + fmt$(total);
+          }
+        }
+      }
+    }
+  }
+});
+
+// OT chart — only depts with measurable OT
+const otByDept = Object.entries(DATA.ot_cost)
+  .map(([d, vals]) => ({dept: d, total: vals.filter(v=>v).reduce((s,v)=>s+v,0)}))
+  .filter(d => d.total > 100)
+  .sort((a,b) => b.total - a.total);
+
+new Chart(document.getElementById('lab-ot-chart'), {
+  type: 'bar',
+  data: {
+    labels: otByDept.map(d => d.dept),
+    datasets: [{label: 'Overtime $', data: otByDept.map(d => d.total), backgroundColor: COLORS.gold}]
+  },
+  options: {
+    indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+    scales: {x: {ticks: {callback: v => '$' + v.toLocaleString()}, grid:{color:'#eee'}}, y: {grid:{display:false}}},
+    plugins: {
+      legend: {display:false},
+      tooltip: {callbacks: {label: c => `Overtime: ${fmt$(c.parsed.x)}`}}
+    }
+  }
+});
+
+// Anomaly list
+const anomBox = document.getElementById('anomaly-list');
+DATA.anomalies.forEach(a => {
+  const row = document.createElement('div');
+  row.className = 'anomaly-row';
+  const up = a.delta_pct > 0;
+  const flagText = up ? 'Spike up' : 'Down';
+  const cls = up ? 'up' : 'down';
+  row.innerHTML = `
+    <div class="anomaly-date">${a.period_end}</div>
+    <div><span class="anomaly-dept">${a.department}</span> &middot; <span style="color:var(--ink-soft)">${fmt$(a.prior)} → ${fmt$(a.current)}</span></div>
+    <div class="anomaly-delta ${cls}">${up ? '▲' : '▼'} ${(a.delta_pct*100).toFixed(0)}% &nbsp; ${up ? '+' : ''}${fmt$(a.delta_dollar)}</div>
+  `;
+  anomBox.appendChild(row);
+});
+
+// ---------- SALES TAB ----------
+document.getElementById('sa-spring-rev').textContent = fmt$(totalRevSpring);
+document.getElementById('sa-spring-att').textContent = fmt(totalAttSpring);
+document.getElementById('sa-spring-att-sub').textContent = `${springDaily.length} operating days, avg ${Math.round(totalAttSpring/springDaily.length)} guests/day`;
+document.getElementById('sa-percap').textContent = fmt$dec(avgPerCap);
+document.getElementById('sa-best-day').textContent = fmt$(bestDay.revenue);
+document.getElementById('sa-best-day-sub').textContent = `${bestDay.date} (${bestDay.dow}), ${fmt(bestDay.attendance)} guests`;
+
+// Daily revenue/attendance chart (Spring 2026)
+new Chart(document.getElementById('sa-daily-chart'), {
+  data: {
+    labels: springDaily.map(d => d.date.substring(5)),
+    datasets: [
+      {type:'bar', label:'Revenue', data: springDaily.map(d => d.revenue), backgroundColor: COLORS.accent, yAxisID:'y', order:2},
+      {type:'line', label:'Attendance', data: springDaily.map(d => d.attendance), borderColor: COLORS.red, backgroundColor: COLORS.red, yAxisID:'y1', tension: 0.3, pointRadius: 2, borderWidth: 2, order:1}
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    scales: {
+      x: {grid:{display:false}, ticks:{maxRotation:0, autoSkip: true, maxTicksLimit: 12}},
+      y: {position:'left', ticks: {callback: v => '$' + (v/1000) + 'K'}, grid:{color:'#eee'}},
+      y1: {position:'right', grid:{display:false}, ticks: {callback: v => fmt(v)}}
+    },
+    plugins: {legend: {position: 'bottom'}}
+  }
+});
+
+// Labor % chart (Spring 2026)
+// Use labor_pct if present, else labor_pct_est
+const laborPctData = springDaily.map(d => {
+  const v = d.labor_pct != null ? d.labor_pct : d.labor_pct_est;
+  const est = d.labor_pct == null;
+  return {date: d.date.substring(5), value: v, est: est};
+});
+
+const laborPctColors = laborPctData.map(p => {
+  if (p.value == null) return COLORS.muted;
+  if (p.value < 0.25) return COLORS.green;
+  if (p.value < 0.30) return COLORS.yellow;
+  return COLORS.red;
+});
+
+new Chart(document.getElementById('sa-labor-pct-chart'), {
+  type: 'bar',
+  data: {
+    labels: laborPctData.map(p => p.date),
+    datasets: [{
+      label: 'Labor %',
+      data: laborPctData.map(p => p.value == null ? 0 : p.value * 100),
+      backgroundColor: laborPctColors,
+      borderColor: laborPctData.map(p => p.est ? '#fff' : 'transparent'),
+      borderWidth: laborPctData.map(p => p.est ? 0 : 0)
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    scales: {
+      x: {grid:{display:false}, ticks: {maxRotation:0, autoSkip:true, maxTicksLimit: 12}},
+      y: {ticks: {callback: v => v + '%'}, grid:{color:'#eee'}, suggestedMax: 80}
+    },
+    plugins: {
+      legend: {display:false},
+      tooltip: {
+        callbacks: {
+          label: (ctx) => {
+            const v = ctx.parsed.y;
+            const est = laborPctData[ctx.dataIndex].est;
+            return `Labor: ${v.toFixed(1)}%${est ? ' (estimated)' : ''}`;
+          }
+        }
+      },
+      annotation: {}
+    }
+  }
+});
+
+// DOW chart
+new Chart(document.getElementById('sa-dow-chart'), {
+  type: 'bar',
+  data: {
+    labels: DATA.dow_data.days,
+    datasets: [
+      {label: 'Avg Revenue/Day', data: DATA.dow_data.revenue_avg, backgroundColor: COLORS.accent, yAxisID: 'y'},
+      {label: 'Avg Attendance', data: DATA.dow_data.attendance_avg, backgroundColor: COLORS.gold, yAxisID: 'y1'},
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    scales: {
+      x: {grid:{display:false}},
+      y: {position:'left', ticks: {callback: v => '$' + (v/1000) + 'K'}, grid:{color:'#eee'}},
+      y1: {position:'right', grid:{display:false}, ticks: {callback: v => fmt(v)}}
+    },
+    plugins: {
+      legend: {position: 'bottom'},
+      tooltip: {callbacks: {label: (c) => c.dataset.label === 'Avg Revenue/Day' ? `${c.dataset.label}: ${fmt$(c.parsed.y)}` : `${c.dataset.label}: ${fmt(c.parsed.y)}`}}
+    }
+  }
+});
+
+// Revenue mix
+new Chart(document.getElementById('sa-mix-chart'), {
+  type: 'doughnut',
+  data: {
+    labels: DATA.rev_mix.category,
+    datasets: [{
+      data: DATA.rev_mix.total,
+      backgroundColor: [COLORS.accent, COLORS.gold, COLORS.red, COLORS.accentSoft]
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false, cutout: '55%',
+    plugins: {
+      legend: {position: 'bottom'},
+      tooltip: {
+        callbacks: {
+          label: (c) => {
+            const tot = DATA.rev_mix.total.reduce((s,v) => s+v, 0);
+            return `${c.label}: ${fmt$(c.parsed)} (${((c.parsed/tot)*100).toFixed(1)}%)`;
+          }
+        }
+      }
+    }
+  }
+});
+
+// Monthly table
+const monthBody = document.querySelector('#monthly-table tbody');
+const monthTotal = DATA.monthly_spring.revenue.reduce((s,v) => s+v, 0);
+DATA.monthly_spring.months.forEach((m, i) => {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td>${m}</td>
+    <td class="num">${DATA.monthly_spring.op_days[i]}</td>
+    <td class="num">${fmt(DATA.monthly_spring.attendance[i])}</td>
+    <td class="num">${fmt$(DATA.monthly_spring.revenue[i])}</td>
+    <td class="num">$${DATA.monthly_spring.per_cap[i].toFixed(2)}</td>
+    <td class="num">${((DATA.monthly_spring.revenue[i]/monthTotal)*100).toFixed(1)}%</td>
+  `;
+  monthBody.appendChild(tr);
+});
+const totalTr = document.createElement('tr');
+totalTr.className = 'total';
+totalTr.innerHTML = `
+  <td>Total Spring 2026</td>
+  <td class="num">${DATA.monthly_spring.op_days.reduce((s,v) => s+v, 0)}</td>
+  <td class="num">${fmt(DATA.monthly_spring.attendance.reduce((s,v) => s+v, 0))}</td>
+  <td class="num">${fmt$(monthTotal)}</td>
+  <td class="num">$${avgPerCap.toFixed(2)}</td>
+  <td class="num">100.0%</td>
+`;
+monthBody.appendChild(totalTr);
+
+// ---------- 10-2 WINDOW ----------
+// Where the money lives — gross sales
+new Chart(document.getElementById('win-money-chart'), {
+  type: 'bar',
+  data: {
+    labels: DATA.hourly_10_2.hours,
+    datasets: [{
+      label: 'Gross Sales',
+      data: DATA.hourly_10_2.gross,
+      backgroundColor: DATA.hourly_10_2.gross.map((_,i) => i < 1 ? COLORS.yellow : COLORS.green)
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    scales: {
+      x: {grid:{display:false}},
+      y: {ticks:{callback: v => '$' + (v/1000) + 'K'}, grid:{color:'#eee'}}
+    },
+    plugins: {
+      legend: {display:false},
+      tooltip: {callbacks: {label: c => `Gross: ${fmt$(c.parsed.y)}`}}
+    }
+  }
+});
+
+// Where staffing question lives — transactions per day
+new Chart(document.getElementById('win-staffing-chart'), {
+  type: 'bar',
+  data: {
+    labels: DATA.hourly_10_2.hours,
+    datasets: [{
+      label: 'Avg Transactions per Operating Day',
+      data: DATA.hourly_10_2.avg_tx_per_day,
+      backgroundColor: DATA.hourly_10_2.avg_tx_per_day.map(v => v < 15 ? COLORS.red : v < 50 ? COLORS.yellow : COLORS.green)
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    scales: {x:{grid:{display:false}}, y:{grid:{color:'#eee'}}},
+    plugins: {
+      legend: {display:false},
+      tooltip: {callbacks: {label: c => `${c.parsed.y.toFixed(1)} transactions/day`}}
+    }
+  }
+});
+
+// Hourly table
+const htbody = document.querySelector('#hourly-table tbody');
+DATA.hourly_10_2.hours.forEach((h, i) => {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><strong>${h}</strong></td>
+    <td class="num">${fmt$(DATA.hourly_10_2.gross[i])}</td>
+    <td class="num">${fmt(DATA.hourly_10_2.transactions[i])}</td>
+    <td class="num">$${DATA.hourly_10_2.avg_ticket[i].toFixed(2)}</td>
+    <td class="num">${fmtPct(DATA.hourly_10_2.tip_pct[i], 1)}</td>
+    <td class="num">${fmtPct(DATA.hourly_10_2.pct_of_window[i], 1)}</td>
+    <td class="num">${DATA.hourly_10_2.avg_tx_per_day[i].toFixed(1)}</td>
+    <td style="font-size:12px; color:var(--ink-soft); max-width:380px">${DATA.hourly_10_2.notes[i]}</td>
+  `;
+  htbody.appendChild(tr);
+});
+const totalHourTr = document.createElement('tr');
+totalHourTr.className = 'total';
+const totGrossH = DATA.hourly_10_2.gross.reduce((s,v) => s+v, 0);
+const totTxH = DATA.hourly_10_2.transactions.reduce((s,v) => s+v, 0);
+totalHourTr.innerHTML = `
+  <td>Total</td>
+  <td class="num">${fmt$(totGrossH)}</td>
+  <td class="num">${fmt(totTxH)}</td>
+  <td class="num">$${(totGrossH/totTxH).toFixed(2)}</td>
+  <td class="num">10.1%</td>
+  <td class="num">100.0%</td>
+  <td class="num">186.9</td>
+  <td></td>
+`;
+htbody.appendChild(totalHourTr);
+
+// U-Pick chart
+new Chart(document.getElementById('win-upick-chart'), {
+  type: 'bar',
+  data: {
+    labels: DATA.upick_hourly.hours,
+    datasets: [
+      {label:'Buckets Sold', data: DATA.upick_hourly.buckets, backgroundColor: COLORS.gold, yAxisID:'y'},
+      {type:'line', label:'Gross Sales $', data: DATA.upick_hourly.gross, borderColor: COLORS.accent, backgroundColor: COLORS.accent, yAxisID:'y1', tension:0.3, borderWidth: 2, pointRadius: 4}
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    scales: {
+      x:{grid:{display:false}},
+      y:{position:'left', grid:{color:'#eee'}},
+      y1:{position:'right', grid:{display:false}, ticks:{callback: v => '$' + (v/1000) + 'K'}}
+    },
+    plugins: {legend: {position:'bottom'}}
+  }
+});
+
+// Feb jobs table
+const fjbody = document.querySelector('#feb-jobs-table tbody');
+DATA.feb_baseline.jobs_in_9_3.forEach(j => {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td>${j.job}</td>
+    <td class="num">${j.shifts}</td>
+    <td class="num">${j.hours.toFixed(2)}</td>
+    <td class="num">${j.hours_9_3.toFixed(2)}</td>
+    <td class="num">${fmtPct(j.pct_9_3)}</td>
+    <td class="num">$${j.rate.toFixed(2)}</td>
+    <td class="num">${fmt$(j.cost_9_3)}</td>
+  `;
+  fjbody.appendChild(tr);
+});
+
+// ---------- SEASON COMPARE ----------
+// Nov 24 vs 25
+new Chart(document.getElementById('cmp-nov-chart'), {
+  type: 'bar',
+  data: {
+    labels: ['Revenue', 'Labor', 'Attendance (x100)'],
+    datasets: [
+      {label: 'Nov 24', data: [DATA.season_compare.november.revenue[0]/1000, DATA.season_compare.november.labor[0]/1000, DATA.season_compare.november.attendance[0]/100], backgroundColor: COLORS.accentSoft},
+      {label: 'Nov 25', data: [DATA.season_compare.november.revenue[1]/1000, DATA.season_compare.november.labor[1]/1000, DATA.season_compare.november.attendance[1]/100], backgroundColor: COLORS.accent}
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    scales: {x:{grid:{display:false}}, y:{grid:{color:'#eee'}, ticks: {callback: v => v + 'K / 100'}}},
+    plugins: {
+      legend: {position:'bottom'},
+      tooltip: {
+        callbacks: {
+          label: (c) => {
+            const lbl = c.label;
+            if (lbl.includes('Attendance')) return `${c.dataset.label}: ${fmt(c.parsed.y * 100)} guests`;
+            return `${c.dataset.label}: ${fmt$(c.parsed.y * 1000)}`;
+          }
+        }
+      }
+    }
+  }
+});
+
+// Dec 24 vs 25
+new Chart(document.getElementById('cmp-dec-chart'), {
+  type: 'bar',
+  data: {
+    labels: ['Revenue', 'Labor', 'Attendance (x100)'],
+    datasets: [
+      {label: 'Dec 24', data: [DATA.season_compare.december.revenue[0]/1000, DATA.season_compare.december.labor[0]/1000, DATA.season_compare.december.attendance[0]/100], backgroundColor: COLORS.accentSoft},
+      {label: 'Dec 25', data: [DATA.season_compare.december.revenue[1]/1000, DATA.season_compare.december.labor[1]/1000, DATA.season_compare.december.attendance[1]/100], backgroundColor: COLORS.accent}
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    scales: {x:{grid:{display:false}}, y:{grid:{color:'#eee'}, ticks: {callback: v => v + 'K / 100'}}},
+    plugins: {
+      legend: {position:'bottom'},
+      tooltip: {
+        callbacks: {
+          label: (c) => {
+            const lbl = c.label;
+            if (lbl.includes('Attendance')) return `${c.dataset.label}: ${fmt(c.parsed.y * 100)} guests`;
+            return `${c.dataset.label}: ${fmt$(c.parsed.y * 1000)}`;
+          }
+        }
+      }
+    }
+  }
+});
+
+// Spring compare
+const sc = DATA.season_compare.spring;
+new Chart(document.getElementById('cmp-spring-chart'), {
+  data: {
+    labels: sc.years,
+    datasets: [
+      {type:'bar', label:'Revenue', data: sc.revenue, backgroundColor: COLORS.accent, yAxisID:'y'},
+      {type:'bar', label:'Labor', data: sc.labor, backgroundColor: COLORS.gold, yAxisID:'y'},
+      {type:'line', label:'Attendance', data: sc.attendance, borderColor: COLORS.red, backgroundColor: COLORS.red, yAxisID:'y1', tension: 0.3, pointRadius: 4, borderWidth: 2}
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    scales: {
+      x: {grid:{display:false}},
+      y: {position:'left', ticks: {callback: v => '$' + (v/1000) + 'K'}, grid:{color:'#eee'}},
+      y1: {position:'right', grid:{display:false}, ticks: {callback: v => fmt(v)}}
+    },
+    plugins: {
+      legend: {position:'bottom'},
+      tooltip: {
+        callbacks: {
+          label: (c) => {
+            if (c.dataset.label === 'Attendance') return `Attendance: ${fmt(c.parsed.y)}`;
+            return c.parsed.y == null ? `${c.dataset.label}: pending close` : `${c.dataset.label}: ${fmt$(c.parsed.y)}`;
+          }
+        }
+      }
+    }
+  }
+});
+
+// Per cap trend
+const allMonths = [...DATA.season_compare.spring.years];
+const allPerCap = [...DATA.season_compare.spring.per_cap];
+new Chart(document.getElementById('cmp-percap-chart'), {
+  type: 'line',
+  data: {
+    labels: allMonths,
+    datasets: [{
+      label: 'Per Cap',
+      data: allPerCap,
+      borderColor: COLORS.accent,
+      backgroundColor: COLORS.green,
+      tension: 0.3, fill: false, pointRadius: 5, borderWidth: 2
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    scales: {
+      x: {grid:{display:false}},
+      y: {ticks: {callback: v => '$' + v.toFixed(0)}, grid:{color:'#eee'}, suggestedMin: 15, suggestedMax: 30}
+    },
+    plugins: {
+      legend: {display:false},
+      tooltip: {callbacks: {label: c => `Per cap: $${c.parsed.y.toFixed(2)}`}}
+    }
+  }
+});
+
+</script>
+</body>
+</html>
